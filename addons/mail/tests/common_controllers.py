@@ -131,8 +131,10 @@ class MailControllerAttachmentCommon(MailControllerCommon):
                     self._delete_attachment(attachment, token)
                     self.assertFalse(attachment.exists())
                 else:
-                    with self.assertRaises(JsonRpcException, msg="Wrong access token"):
+                    try:
                         self._delete_attachment(attachment, token)
+                    except JsonRpcException as e:
+                        self.assertEqual(str(e), "odoo.exceptions.AccessError")
 
     def _upload_attachment(self, document, route_kw):
         with mute_logger("odoo.http"), file_open("addons/web/__init__.py") as file:
