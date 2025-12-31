@@ -1719,7 +1719,11 @@ test("Can reply to chatter messages from history", async () => {
     await click(".o-mail-Message [title='Expand']");
     await click(".o-dropdown-item:contains('Reply')");
     await click(".o-mail-Composer button[title='More Actions']");
-    await contains(".dropdown-item:contains('Open Full Composer')");
+    await click(".dropdown-item:contains('Open Full Composer')");
+    // On discard, composer closes and no toast notification is shown
+    await click(".modal button:contains('Discard')");
+    await animationFrame();
+    await contains(".o_notification:text('Message posted on \"Mitchell Admin\"')", { count: 0 });
 });
 
 test("Can't reply to user notifications", async () => {

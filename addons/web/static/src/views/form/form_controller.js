@@ -656,7 +656,7 @@ export class FormController extends Component {
             this.props.onDiscard(this.model.root);
         }
         if (this.env.inDialog) {
-            await this.env.dialogData.close();
+            await this.env.dialogData.close({ special: true });
         } else if (this.model.root.isNew) {
             this.env.config.historyBack();
         }
