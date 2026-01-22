@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="web.FontAwesomeIconField">
+        <t t-if="props.readonly" t-out="iconValue" />
+        <t t-else="">
+            <SelectMenu
+                autoSort="false"
+                class="'border-0'"
+                menuClass="'o_fa_icon_field_selector_menu w-auto'"
+                value="iconValue"
+                choices="choices"
+                onSelect.bind="onSelect"
+                placeholder.translate="Select icon"
+                searchable="!isBottomSheet">
+
+                <t t-set-slot="choice" t-slot-scope="choice">
+                    <i t-att-class="choice.data.value + ' me-2'" />
+                    <span t-out="choice.data.searchTerms"/>
+                </t>
+            </SelectMenu>
+        </t>
+    </t>
+</templates>
