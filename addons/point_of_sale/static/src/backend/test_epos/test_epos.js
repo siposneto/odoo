@@ -82,30 +82,15 @@ export class TestEPos extends Component {
     }
 
     async _testAllPrinters() {
-        const record = this.props.record;
-        let printers_id = [];
-
-        if (record.resId) {
-            // Saved record → read from database
-            const config_data = await this.orm.read(
-                "pos.config",
-                [record.resId],
-                ["receipt_printer_ids"]
-            );
-            if (config_data[0].receipt_printer_ids.length) {
-                printers_id = config_data[0].receipt_printer_ids || [];
-            } else {
-                printers_id = record.data.receipt_printer_ids._currentIds || [];
-            }
-        }
-        if (!printers_id.length) {
+        const printersIds = this.props.record.data.receipt_printer_ids?._currentIds || [];
+        if (!printersIds.length) {
             this.notification.add(_t("No receipt printers configured for this POS."), {
                 type: "warning",
             });
             return;
         }
 
-        for (const p_id of printers_id) {
+        for (const p_id of printersIds) {
             await this._printTo(p_id);
         }
     }
