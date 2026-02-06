@@ -35,7 +35,13 @@ IGNORED_IN_EXPRESSION = {
     'now',
     'abs',
     'len',
+    'sum',
+    'all',
+    'any',
+    'min',
+    'max',
     'bool',
+    'int',
     'float',
     'str',
     'unicode',
@@ -221,6 +227,31 @@ def _get_expression_contextual_values(item_ast):
             values |= _get_expression_contextual_values(item)
         for item in item_ast.values:
             values |= _get_expression_contextual_values(item)
+        return values
+    if isinstance(item_ast, ast.JoinedStr):
+        values = set()
+        for value in item_ast.values:
+            values |= _get_expression_contextual_values(value)
+        return values
+    if isinstance(item_ast, ast.FormattedValue):
+        return _get_expression_contextual_values(item_ast.value)
+    if isinstance(item_ast, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+        if isinstance(item_ast, ast.DictComp):
+            values = _get_expression_contextual_values(item_ast.key)
+            values |= _get_expression_contextual_values(item_ast.value)
+        else:
+            values = _get_expression_contextual_values(item_ast.elt)
+        for generator in reversed(item_ast.generators):
+            values |= _get_expression_contextual_values(generator.iter)
+            for if_clause in generator.ifs:
+                values |= _get_expression_contextual_values(if_clause)
+            # Remove loop variable names - they are local bindings, not external references
+            bindings = _get_expression_contextual_values(generator.target)
+            values = {
+                value
+                for value in values
+                if value.split('.')[0] not in bindings
+            }
         return values
 
     raise ValueError(f"Undefined item {item_ast!r}.")
