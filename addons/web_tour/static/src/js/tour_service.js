@@ -5,7 +5,6 @@ import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { registry } from "@web/core/registry";
 import { session } from "@web/session";
 import { loadBundle } from "@web/core/assets";
-import { pointerState } from "@web_tour/js/tour_pointer/tour_pointer";
 import { tourState } from "@web_tour/js/tour_state";
 import {
     tourRecorderState,
@@ -72,7 +71,6 @@ export class TourService {
         this.effect = services["effect"];
         this.overlay = services["overlay"];
         this.toursEnabled = session?.tour_enabled;
-        this.removePointer = () => {};
         this.removeTourRecorder = () => {};
         this.addOnboardingItemInDebugMenu();
 
@@ -216,24 +214,10 @@ export class TourService {
             new TourAutomatic(tour).start();
         } else {
             await loadBundle("web_tour.interactive");
-            const { TourPointer } = odoo.loader.modules.get(
-                "@web_tour/js/tour_pointer/tour_pointer"
-            );
-            this.removePointer = this.overlay.add(
-                TourPointer,
-                {
-                    pointerState,
-                    bounce: !(tourConfig.mode === "auto" && tourConfig.keepWatchBrowser),
-                },
-                {
-                    sequence: 1100, // sequence based on bootstrap z-index values.
-                }
-            );
             const { TourInteractive } = odoo.loader.modules.get(
                 "@web_tour/js/tour_interactive/tour_interactive"
             );
             new TourInteractive(tour).start(this.env, async () => {
-                this.removePointer();
                 tourState.clear();
                 browser.console.log("tour succeeded");
                 let message = tourConfig.rainbowManMessage || tour.rainbowManMessage;
@@ -269,12 +253,10 @@ export class TourService {
      * @param {"auto"|"manual"} [options.mode="auto"] - Tour start mode ("auto" or "manual").
      * @param {number} [options.stepDelay=0] - Delay between each tour step.
      * @param {boolean} [options.keepWatchBrowser=false] - Whether to keep watching the browser continuously.
-     * @param {number} [options.showPointerDuration=0] - Duration to show the pointer on each step.
      * @param {boolean} [options.debug=false] - Enables debug mode for the tour.
      * @param {boolean} [options.redirect=true] - Whether to redirect to `tour.url` if necessary.
      */
     async startTour(name, options = {}) {
-        this.removePointer();
         this.removeTourRecorder();
         const tour = await this.getTour(name, options);
         if (!tour) {
@@ -290,7 +272,6 @@ export class TourService {
             stepDelay: 0,
             keepWatchBrowser: false,
             mode: "auto",
-            showPointerDuration: 0,
             debug: false,
             redirect: true,
             allowDelayToRemove: tour.undeterministicTour_doNotCopy,
