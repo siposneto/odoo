@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import ValidationError, AccessError
 from odoo.fields import Command
 from odoo.tests import TransactionCase, tagged
 
@@ -172,3 +172,21 @@ class TestProductBarcode(TransactionCase):
         self.assertEqual(variant_1.company_id, company_b)
         self.assertEqual(variant_2.barcode, 'barcode_3')
         self.assertEqual(variant_2.company_id, company_b)
+
+    def test_any_user_can_print_product_labels(self):
+        base_user = self.env['res.users'].create({
+            'name': 'Base user',
+            'login': 'base_user',
+            'email': 'base.user@test.com',
+            'group_ids': [Command.link(self.env.ref('base.group_user').id)],
+        })
+        product_template = self.env['product.template'].create({'name': 'Product'})
+        print_label_action = self.env.ref('product.action_product_template_print_labels')
+        context = {
+            'active_model': 'product.template',
+            'active_id': product_template.id,
+        }
+        try:
+            print_label_action.with_user(base_user).with_context(context).run()
+        except AccessError:
+            self.fail("AccessError raised while printing product label with base user.")
