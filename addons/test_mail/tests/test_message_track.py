@@ -83,6 +83,102 @@ class TestTrackingAPI(TestTrackingCommon):
             self.assertMessageFields(record_su.message_ids, {'tracking_values': []})
 
     @users('employee')
+    def test_tracking_custom(self):
+        ticket_customer_field = self.env['ir.model.fields']._get('mail.test.ticket', 'customer_id')
+        test_tracking_records = self.test_tracking_records.with_env(self.env)
+        test_tracking_records._track_add(
+            {record.id: {
+                'false_field_char': 'old',
+                'false_field_int': 3,
+                'false_field_monetary': 43.3,
+                'false_field_m2o_from_ticket': False,
+            } for record in test_tracking_records},
+            end_values={record.id: {
+                'false_field_char': 'new',
+                'false_field_int': 7,
+                'false_field_monetary': 98.7,
+                'false_field_m2o_from_ticket': self.partner_admin,
+            } for record in test_tracking_records},
+            fields_info={
+                'false_field_char': {'string': 'False Field Char', 'type': 'char'},
+                'false_field_int': {'string': 'False Field Int', 'type': 'integer'},
+                'false_field_monetary': {'string': 'False Field Monetary', 'type': 'monetary', 'currency_id': self.env.ref('base.USD').id},
+                'false_field_m2o_from_ticket': {'field_id': ticket_customer_field.id, 'type': 'many2one'},
+            },
+            author=self.partner_admin,
+            body='Test Body',
+        )
+
+        with self.mock_mail_gateway(), self.mock_mail_app():
+            self.flush_tracking()
+        self.assertEqual(len(self._new_msgs), len(test_tracking_records), 'Should have generated 1 tracking msg / record')
+        for record in test_tracking_records:
+            track_msg = self._new_msgs.filtered(lambda m: m.res_id == record.id)
+            self.assertMessageFields(
+                track_msg, {
+                    'author_id': self.partner_admin,
+                    'body': '<p>Test Body</p>',
+                    'subtype_id': self.env.ref('mail.mt_note'),
+                    'tracking_values': [
+                        (False, 'char', 'old', 'new', {'field_info': {'desc': 'False Field Char', 'name': 'false_field_char', 'type': 'char'}}),
+                        (False, 'integer', 3, 7, {'field_info': {'desc': 'False Field Int', 'name': 'false_field_int', 'type': 'integer'}}),
+                        ('customer_id', 'many2one', self.env['res.partner'], self.partner_admin),
+                        (False, 'monetary', 43.3, 98.7, {'currency': self.env.ref('base.USD'), 'field_info': {'desc': 'False Field Monetary', 'name': 'false_field_monetary', 'type': 'monetary'}}),
+                    ],
+                }
+            )
+
+        for msg in self._new_msgs:
+            sorted_trackings = msg.tracking_value_ids.sorted(lambda t: (t.old_value_char or '', t.old_value_integer or 0))
+            default_vals = {fname: False for fname in (
+                'currency_id', 'field_id', 'field_info', 'new_value_char', 'new_value_float',
+                'new_value_integer', 'old_value_char', 'old_value_float', 'old_value_integer',
+            )}
+            self.assertRecordValues(sorted_trackings, [
+                {
+                    **default_vals,
+                    'currency_id': self.env.ref('base.USD').id,
+                    'field_info': {
+                        'desc': 'False Field Monetary',
+                        'name': 'false_field_monetary',
+                        'type': 'monetary',
+                    },
+                    'new_value_float': 98.7,
+                    'old_value_float': 43.3,
+                }, {
+                    **default_vals,
+                    'field_id': ticket_customer_field.id,
+                    'new_value_char': self.partner_admin.name,
+                    'new_value_integer': self.partner_admin.id,
+                    'old_value_char': '',
+                }, {
+                    **default_vals,
+                    'field_info': {
+                        'desc': 'False Field Int',
+                        'name': 'false_field_int',
+                        'type': 'integer',
+                    },
+                    'new_value_integer': 7,
+                    'old_value_integer': 3,
+                }, {
+                    **default_vals,
+                    'field_info': {
+                        'desc': 'False Field Char',
+                        'name': 'false_field_char',
+                        'type': 'char',
+                    },
+                    'new_value_char': 'new',
+                    'old_value_char': 'old',
+                }
+            ])
+            self.assertEqual([res['fieldInfo'] for res in sorted_trackings._tracking_value_format()], [
+                {'changedField': 'False Field Char', 'currencyId': False, 'floatPrecision': None, 'fieldType': 'char', 'isPropertyField': False},
+                {'changedField': 'False Field Int', 'currencyId': False, 'floatPrecision': None, 'fieldType': 'integer', 'isPropertyField': False},
+                {'changedField': 'False Field Monetary', 'currencyId': 1, 'floatPrecision': None, 'fieldType': 'monetary', 'isPropertyField': False},
+                {'changedField': 'Customer', 'currencyId': False, 'floatPrecision': None, 'fieldType': 'many2one', 'isPropertyField': False},
+            ])
+
+    @users('employee')
     def test_tracking_default_subtype(self):
         """ Update some tracked fields not linked to some subtype -> message with onchange """
         customer = self.env['res.partner'].create({'name': 'Customer', 'email': 'cust@example.com'})
@@ -1127,12 +1223,23 @@ class TestTrackingInternals(TestTrackingCommon):
         })
         self.flush_tracking()
 
-        # raise on non existing field
-        with self.assertRaises(ValueError):
-            test_record._create_mail_tracking_values(
-                '', 'Test',
-                'not_existing_field', {'string': 'Test', 'type': 'char'},
-            )
+        # resist against non existing field
+        track_values = test_record._create_mail_tracking_values(
+            '', 'Test',
+            'not_existing_field', {'string': 'Test', 'type': 'char'},
+        )
+        self.assertDictEqual(
+            track_values, {
+                'field_id': False,
+                'field_info': {'desc': 'Test', 'name': 'not_existing_field', 'type': 'char'},
+                'field_name': 'not_existing_field',
+                'field_type': 'char',
+                'old_value': '',
+                'old_value_char': '',
+                'new_value': 'Test',
+                'new_value_char': 'Test',
+            }
+        )
 
         # raise on unsupported field type
         with self.assertRaises(NotImplementedError):
