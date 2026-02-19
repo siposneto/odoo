@@ -95,11 +95,23 @@
                 <header>
                     <button name="action_confirm" invisible="state != 'draft'" string="Confirm" type="object" class="oe_highlight" data-hotkey="q"/>
                     <button name="action_done" string="Validate" type="object" class="oe_highlight"
+<<<<<<< f78d4031c2bce1c46a65eea1c2b371856aa53fbb
                         invisible="state != 'in_progress' or show_check_availability" data-hotkey="v"/>
+||||||| 73210d9e90601c04b7f6e1e3f8b43e34403ae152
+                        invisible="state != 'in_progress' or show_check_availability"/>
+=======
+                        invisible="not picking_ids or state != 'in_progress' or show_check_availability"/>
+>>>>>>> 28f6d198063593b144893492480edfc56a66ba18
                     <button name="action_assign" string="Check Availability" type="object" class="oe_highlight"
                         invisible="state != 'in_progress' or not show_check_availability" data-hotkey="w"/>
                     <button name="action_done" string="Validate" type="object"
+<<<<<<< f78d4031c2bce1c46a65eea1c2b371856aa53fbb
                         invisible="state != 'in_progress' or not show_check_availability" data-hotkey="v"/>
+||||||| 73210d9e90601c04b7f6e1e3f8b43e34403ae152
+                        invisible="state != 'in_progress' or not show_check_availability"/>
+=======
+                        invisible="not picking_ids or state != 'in_progress' or not show_check_availability"/>
+>>>>>>> 28f6d198063593b144893492480edfc56a66ba18
                     <button name="action_assign" string="Check Availability" type="object"
                         invisible="state != 'draft' or not show_check_availability" data-hotkey="w"/>
                     <button name="action_print" invisible="state not in ('in_progress', 'done')" string="Print" type="object" data-hotkey="o"/>
