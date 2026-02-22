@@ -35,21 +35,21 @@ export class ImageFormatPlugin extends Plugin {
      */
     async sanitizeImages(editable = this.editable) {
         const promises = [];
-        promises.push(...this.forEachSvg((svg) => this.sanitizeSvg(svg, editable)));
-        promises.push(...this.forEachImg((img) => this.sanitizeImage(img, editable)));
-        promises.push(...this.forEachBackgroundImg((el) => this.sanitizeImage(el, editable)));
+        promises.push(...this.forEachSvg((svg) => this.sanitizeSvg(svg), editable));
+        promises.push(...this.forEachImg((img) => this.sanitizeImage(img), editable));
+        promises.push(...this.forEachBackgroundImg((el) => this.sanitizeImage(el), editable));
         // TODO EGGMAIL: handle promise failures, should we accept them and ignore and continue?
         await Promise.allSettled(promises);
-        const oldSrcToNewSrcMap = await this.dependencies.imageSave.savePendingImages();
+        const oldSrcToNewSrcMap = await this.dependencies.imageSave.savePendingImages(editable);
         // Register images in a cache, to avoid handling unchanged src.
         this.forEachImg((img) => {
             const src = getImageSrc(img);
             this.imgNodes.set(img, src);
-        });
+        }, editable);
         this.forEachBackgroundImg((el) => {
             const src = getImageSrc(el);
             this.bgImgNodes.set(el, src);
-        });
+        }, editable);
         return oldSrcToNewSrcMap;
     }
 

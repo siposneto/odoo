@@ -6,21 +6,23 @@ import { EmailHtmlConverter } from "@mail/convert_inline/email_html_converter";
 import { loadIframeBundles, loadIframe } from "@mail/convert_inline/iframe_utils";
 import { useService } from "@web/core/utils/hooks";
 
-export const EMAIL_DESKTOP_DIMENSIONS = {
+export const EMAIL_DESKTOP_DIMENSIONS = Object.freeze({
     width: 1320,
     height: 1000,
-};
-export const EMAIL_MOBILE_DIMENSIONS = {
+});
+export const EMAIL_MOBILE_DIMENSIONS = Object.freeze({
     width: 360,
     height: 1000,
-};
+});
 
 /**
  * Hook to handle email HTML conversion in a mail HtmlField.
+ * @param {Object} [options.targetRef] ref object with `el` property, container
+ *                 for the iframe where the conversion will happen
  * @param {Array<string>} [options.bundles] bundles to load for the conversion
  * @returns {Object}
  */
-export function useEmailHtmlConverter({ Plugins, bundles, isVisible }) {
+export function useEmailHtmlConverter({ Plugins, bundles, targetRef, isVisible }) {
     let converter, reference, referenceDocument; // Element and Document in which the conversion takes place.
     let currentConfig = {};
     const cmp = useComponent();
@@ -34,7 +36,7 @@ export function useEmailHtmlConverter({ Plugins, bundles, isVisible }) {
         if (status(cmp) === "destroyed") {
             return;
         }
-        convertInlineIframeService.add(referenceIframe);
+        convertInlineIframeService.add(referenceIframe, targetRef);
         const assetsPromise = loadIframeBundles(referenceIframe, bundles);
         const contentPromise = loadIframe(referenceIframe, () => {
             referenceDocument = referenceIframe.contentDocument;
@@ -57,14 +59,18 @@ export function useEmailHtmlConverter({ Plugins, bundles, isVisible }) {
         });
         return loadPromise;
     };
-    const iframeLoaded = setupIframe();
+    const { promise: iframeLoaded, resolve } = Promise.withResolvers();
+    if (!targetRef) {
+        setupIframe().then(resolve);
+    }
 
-    const updateLayoutDimensions = ({ width, height } = EMAIL_DESKTOP_DIMENSIONS) => {
+    const updateLayoutDimensions = (dimensions = EMAIL_DESKTOP_DIMENSIONS) => {
+        const { width, height } = dimensions;
         referenceIframe.style.setProperty("max-width", `${width}px`, "important");
         referenceIframe.style.setProperty("min-width", `${width}px`, "important");
         referenceIframe.style.setProperty("min-height", `${height}px`, "important");
         if (converter) {
-            converter.onLayoutDimensionsUpdate({ width, height });
+            converter.onLayoutDimensionsUpdate(dimensions);
         }
     };
     const cleanupEmailHtmlConversion = () => {
@@ -112,6 +118,9 @@ export function useEmailHtmlConverter({ Plugins, bundles, isVisible }) {
     let isReady = false;
     onMounted(() => {
         isReady = true;
+        if (targetRef) {
+            setupIframe().then(resolve);
+        }
     });
     onWillUnmount(() => {
         isReady = false;

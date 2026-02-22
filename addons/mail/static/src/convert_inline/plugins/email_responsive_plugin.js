@@ -1,36 +1,135 @@
 import { Plugin } from "../plugin";
 import { registry } from "@web/core/registry";
 import { EMAIL_DESKTOP_DIMENSIONS, EMAIL_MOBILE_DIMENSIONS } from "../hooks";
-import { containsAnyNonPhrasingContent } from "@html_editor/utils/dom_info";
-import { childNodes } from "@html_editor/utils/dom_traversal";
 import { memoize } from "@web/core/utils/functions";
 import { useShorthands } from "./hooks";
+import {
+    Band,
+    LayoutCluster,
+    getOverlapY,
+    LayoutBlock,
+    getContainerPadding,
+} from "./responsive_utils";
+import { LayoutStrategy } from "../layout_strategies/default_strategy";
 
-const DIMENSIONS = {
-    desktop: EMAIL_DESKTOP_DIMENSIONS,
-    mobile: EMAIL_MOBILE_DIMENSIONS,
-};
+const BLOCK_TAG_NAMES = [
+    "ADDRESS",
+    "ARTICLE",
+    "ASIDE",
+    "BLOCKQUOTE",
+    "DETAILS",
+    "DIALOG",
+    "DD",
+    "DIV",
+    "DL",
+    "DT",
+    "FIELDSET",
+    "FIGCAPTION",
+    "FIGURE",
+    "FOOTER",
+    "FORM",
+    "H1",
+    "H2",
+    "H3",
+    "H4",
+    "H5",
+    "H6",
+    "HEADER",
+    "HGROUP",
+    "HR",
+    "LI",
+    "MAIN",
+    "NAV",
+    "OL",
+    "P",
+    "PRE",
+    "SECTION",
+    "TABLE",
+    "UL",
+    "SELECT",
+    "OPTION",
+    "TR",
+    "TD",
+    "TBODY",
+    "THEAD",
+    "TH",
+];
+
 export class ResponsivePlugin extends Plugin {
     static id = "ResponsivePlugin";
-    static dependencies = ["layoutSnapshotCache"];
+    static dependencies = ["layoutSnapshotCache", "vDomPlugin"];
     resources = {
         reference_content_loaded_handlers: this.computeEmailHtmlStructure.bind(this),
         update_layout_dimensions_handlers: this.onUpdateLayoutDimensions.bind(this),
     };
 
     setup() {
-        useShorthands(this, "layoutSnapshotCache", ["getBoundingClientRect"]);
-        this.layoutDimensions = { width: 0, height: 0 };
-        this.htmlStructures = new Map();
-        this.phrasingContent = new Set();
-        this.filterPhrasingContentNodes = memoize((node) => {
-            const result = containsAnyNonPhrasingContent(node);
-            if (!result) {
-                for (const child of childNodes(node)) {
-                    this.phrasingContent.add(child);
+        useShorthands(this, "layoutSnapshotCache", [
+            "getBoundingClientRect",
+            "getNodeClusterRange",
+            "getStylePropertyValue",
+        ]);
+        useShorthands(this, "vDomPlugin", ["getNodeInfo", "processChildNodes"]);
+        this.layoutToFilters = new Map(); // layoutDimensions (desktop/mobile) -> filterClusterNodes function
+        this.layoutToBlocks = new Map(); // layoutDimensions (desktop/mobile) -> map: element -> LayoutBlock
+        this.layoutToClusters = new Map(); // layoutDimensions (desktop/mobile) -> map: parent -> Array<LayoutCluster>
+    }
+
+    getLayoutToBlocks() {
+        if (!this.layoutToBlocks.has(this.layoutDimensions)) {
+            this.layoutToBlocks.set(this.layoutDimensions, new WeakMap());
+        }
+        return this.layoutToBlocks.get(this.layoutDimensions);
+    }
+
+    getLayoutToClusters() {
+        if (!this.layoutToClusters.has(this.layoutDimensions)) {
+            this.layoutToClusters.set(this.layoutDimensions, new WeakMap());
+        }
+        return this.layoutToClusters.get(this.layoutDimensions);
+    }
+
+    getLayoutFilter() {
+        if (!this.layoutToFilters.has(this.layoutDimensions)) {
+            const ignoredNodes = new WeakSet();
+            const filterClusterNodes = memoize((node) => {
+                this.computeLayoutClusters(node, ignoredNodes);
+            });
+            this.layoutToFilters.set(this.layoutDimensions, (node) => {
+                if (ignoredNodes.has(node)) {
+                    return NodeFilter.FILTER_REJECT;
                 }
-            }
-        });
+                filterClusterNodes(node);
+                return NodeFilter.FILTER_ACCEPT;
+            });
+        }
+        return this.layoutToFilters.get(this.layoutDimensions);
+    }
+
+    createReferenceTreeWalker(filter = () => NodeFilter.FILTER_ACCEPT) {
+        return this.config.referenceDocument.createTreeWalker(
+            this.config.reference,
+            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+            filter
+        );
+    }
+
+    /**
+     * Custom `isBlock` function using the email_layout_snapshot_cache
+     */
+    isBlock(node) {
+        if (!node || node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) {
+            return false;
+        }
+        if (node.nodeName === "BR") {
+            // see html_editor isBlock for explanation (browser compatibility)
+            return false;
+        }
+        const display = this.getStylePropertyValue(node, "display");
+        if (display && display !== "none") {
+            return !display.includes("inline") && display !== "contents";
+        }
+        return BLOCK_TAG_NAMES.includes(node.nodeName);
     }
 
     // Algorithm to organize blocks between each other in a email sensible way.
@@ -39,191 +138,185 @@ export class ResponsivePlugin extends Plugin {
     // block. It will consider overlapping blocks as a whole if they overlap in
     // mobile and in desktop modes
 
-    // does the algo need computed style or style? no, totally independent, it will
-    // only do measurements => perfect hook
     computeEmailHtmlStructure() {
-        this.parseWithLayout("desktop");
-        this.parseWithLayout("mobile");
-        // conclusion
-
-        // simpler algo:
-        // identify "horizontal clusters of blocks (flow elements)"
-        // go through every node in the tree
-        // mark its relation with previous and next element sibling -> problem
-        // when identifying spans that are siblings of text nodes (or sometimes not)
-        // and inside spans...
+        this.parseWithDimensions(EMAIL_DESKTOP_DIMENSIONS);
+        this.parseWithDimensions(EMAIL_MOBILE_DIMENSIONS);
+        this.applyLayoutStrategies();
+        // TODO EGGMAIL: create final layout based on measured layouts
     }
 
-    parseWithLayout(layoutType) {
+    applyLayoutStrategies() {
+        // TODO EGGMAIL: create a tree walker to go over every node in the reference
+        // every node should have a "strategy" resulting in a fragment, even if
+        // it's ignore/do nothing/skip descendants
+        // treeWalker could/should ignore descendants of nodes where the strategy
+        // is to ignore descendants
+        // review current rendering loop and how it applies fragments
+        const rejectedNodes = new WeakSet();
+        const treeWalker = this.createReferenceTreeWalker((node) => {
+            if (rejectedNodes.has(node)) {
+                // TODO EGGMAIL: evaluate if we should apply the Reject strategy
+                // on rejectedNodes instead of rejecting them here?
+                // or we can just ignore nodes without a strategy during vdom
+                return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+        });
+        let node = treeWalker.root;
+        do {
+            const layoutToBlocks = new Map(); // map layout to bands for this el
+            for (const layoutDimensions of this.layoutToBlocks.keys()) {
+                layoutToBlocks.set(
+                    layoutDimensions,
+                    this.layoutToBlocks.get(layoutDimensions).get(node)
+                );
+            }
+            let strategy;
+            const nodeInfo = this.getNodeInfo(node);
+            if (!nodeInfo.strategy) {
+                const delegated = { strategy };
+                const properties = { nodeInfo, layoutToBlocks };
+                if (this.delegateTo("pick_layout_strategy_overrides", properties, delegated)) {
+                    ({ strategy } = delegated);
+                } else {
+                    strategy = new LayoutStrategy(properties);
+                }
+            }
+            console.log(strategy);
+            if (strategy.rejectSubTree) {
+                this.processChildNodes(node, (child) => {
+                    rejectedNodes.add(child);
+                });
+            }
+        } while ((node = treeWalker.nextNode()));
+    }
+
+    parseWithDimensions(dimensions) {
         const originalDimensions = this.layoutDimensions;
-        const dimensions = DIMENSIONS[layoutType];
         if (this.layoutDimensions.width !== dimensions.width) {
             this.config.updateLayoutDimensions(dimensions);
         }
-        this.analyzePositioningLayout(layoutType);
+        this.computeLayoutBlocks();
         if (this.layoutDimensions.width !== originalDimensions.width) {
             this.config.updateLayoutDimensions(originalDimensions);
         }
     }
 
-    getElementPositioningInfo(element) {
-        return {
-            target: { el: element, rect: this.getBoundingClientRect(element) },
-            parent: {
-                el: element.parentElement,
-                rect: this.getBoundingClientRect(element.parentElement),
-            },
-            next: element.nextElementSibling
-                ? {
-                      el: element.nextElementSibling,
-                      rect: this.getBoundingClientRect(element.nextElementSibling),
-                  }
-                : undefined,
-            prev: element.previousElementSibling
-                ? {
-                      el: element.previousElementSibling,
-                      rect: this.getBoundingClientRect(element.previousElementSibling),
-                  }
-                : undefined,
-        };
+    /**
+     * TODO EGGMAIL: DISCLAIMER:
+     * Only consider clusters of elements that are direct childNodes of their parent
+     * any style that disregard the DOM hierarchy (eg position: absolute) is not
+     * supported
+     */
+    computeLayoutClusters(parent, ignoredInlineNodes) {
+        const layoutClusters = [];
+        this.processChildNodes(parent, (child) => {
+            const isBlock = this.isBlock(child);
+            const prevCluster = layoutClusters.at(-1);
+            const cluster =
+                isBlock || !prevCluster || prevCluster.isBlock
+                    ? new LayoutCluster([child], isBlock)
+                    : prevCluster;
+            if (!isBlock) {
+                ignoredInlineNodes.add(child);
+            }
+            if (cluster !== prevCluster) {
+                layoutClusters.push(cluster);
+            } else {
+                cluster.nodes.push(child);
+            }
+        });
+        this.getLayoutToClusters().set(parent, layoutClusters);
+        return layoutClusters;
     }
 
-    analyzeSiblingSpacing(siblingRect1, siblingRect2) {
-        const { left: l1, right: r1, top: t1, bottom: b1 } = siblingRect1;
-        const { left: l2, right: r2, top: t2, bottom: b2 } = siblingRect2;
-        const dx = Math.max(l1, l2) - Math.min(r1, r2);
-        const overlapX = Math.max(0, -dx);
-        const dy = Math.max(t1, t2) - Math.min(b1, b2);
-        const overlapY = Math.max(0, -dy);
-        // TODO EGGMAIL: reconsider the 4x4 quadrant with 2 empty space cells,
-        // sometimes it may be better to approximate to a row/column if the
-        // spaces are not meaningful. And the reverse is also true, sometimes
-        // it may be useful to handle a double overlap as rows/columns.
-        return {
-            row: !overlapX,
-            column: !overlapY,
-            spacingX: Math.max(0, dx),
-            spacingY: Math.max(0, dy),
-        };
-    }
-
-    // Idea here is to compare the spacing desktop vs mobile, to split into
-    // fixed value, variable value, and define the best fitted layout strategy
-    analyzeContainerSpacing(targetRect, containerRect) {
-        const { left: l1, right: r1, top: t1, bottom: b1 } = targetRect;
-        const { left: l2, right: r2, top: t2, bottom: b2 } = containerRect;
-        return {
-            spacingTop: Math.abs(t1 - t2),
-            spacingLeft: Math.abs(l1 - l2),
-            spacingBottom: Math.abs(b2 - b1),
-            spacingRight: Math.abs(r2 - r1),
-        };
-    }
-
-    analyzePositioningLayout(layoutType) {
-        const referenceToInfo = new WeakMap();
-        const treeWalker = this.config.referenceDocument.createTreeWalker(
-            this.config.reference,
-            NodeFilter.SHOW_ELEMENT,
-            (node) => {
-                if (this.phrasingContent.has(node)) {
-                    return NodeFilter.FILTER_REJECT;
+    computeLayoutBands(layoutClusters) {
+        let bands = new Set();
+        for (const layoutCluster of layoutClusters) {
+            const nodes = layoutCluster.nodes;
+            layoutCluster.rect = this.getBoundingClientRect(
+                layoutCluster.isBlock
+                    ? layoutCluster.nodes[0]
+                    : this.getNodeClusterRange(nodes.at(0), nodes.at(-1))
+            );
+            if (layoutCluster.rect.height === 0 || layoutCluster.rect.width === 0) {
+                continue;
+            }
+            const bandCandidates = [];
+            for (const band of bands) {
+                if (getOverlapY(band, layoutCluster.rect)) {
+                    bandCandidates.push(band);
                 }
-                // Disregard phasing content children
-                // TODO EGGMAIL: filterPhrasingContentNodes is too restrictive, some phrasing content
-                // could have been "dressed" as a block, do we want to support that?
-                // if so, filterPhrasingContentNodes should be reworked in consequence.
-                // -> Thinking about `img` blocks with `d-block` + some margin
-                // -> maybe we should identify blocks with the display: block first ? Not sure what's the best approach here
-                // what if there is a block element inside an inline element next to other inline elements? We have to dig deeper
-                // to identify that situation
-                // maybe elements which need to be flagged are those with a margin/padding value?
-                // What we could do is apply the horizontal scan technique inside these block to identify if
-                // a particular element has block-like behavior (img with margin, with d-block, etc) compared
-                // to its peers
-                this.filterPhrasingContentNodes(node);
-                return NodeFilter.FILTER_ACCEPT;
             }
-        );
-        let el;
-        while ((el = treeWalker.nextNode())) {
-            // TODO EGGMAIL: ensure compatibility of this algo with RTL
-            const { target, parent, prev, next } = this.getElementPositioningInfo(el);
-            // What are we searching for:
-            // the parent is a row candidate if at least 2 of its children are "row" aligned, but they
-            // are not necessarily DOM direct siblings
-            // We are not considering position-absolute elements or other positioned elements that break the
-            // DOM flow (only exception = simple float)
-
-            // 
-            if (prev) {
-                // the parent is a row candidate if at least 2 of its children are "row" aligned
-
-                // compare alignment (vertical/horizontal)
-                // mark parent as horizontal cluster if horizontal
-                // gaps between elements
-            } else {
-                // there is no guarantee that the first DOM child is the leftmost one
-
-                // check for left offset with parent (margin, padding, etc)
-                // mark parent left padding value, check if already set
-                // if parent right padding change in mobile mode, mark as horizontal cluster (potential offset-x)
-                // take care of padding in relative units? Ignore?
+            let band = bandCandidates.shift();
+            if (!band) {
+                band = new Band();
+                bands.add(band);
             }
-            if (next) {
-                // compare alignment (vertical/horizontal)
-                // mark parent as horizontal cluster if horizontal
-            } else {
-                // there is no guarantee that the last DOM child is the rightmost one, especially
-                // if it is a single row partially wrapped
-
-                // check for right offset with parent
-                // mark parent right padding value, check if already set
-                // if parent right padding change in mobile mode, mark as horizontal cluster (potential unfinished row)
-                // take care of padding in relative units? Ignore?
+            bands = bands.difference(new Set(bandCandidates));
+            for (const candidate of bandCandidates) {
+                band.merge(candidate);
             }
-            // mark width and compare with mobile mode -> same => fixed width, different => % width or no width (start/end of row if some fixed width)
-
-            // if sibling => comparison heuristic (left/right/top/bottom)
-
-            // if no previousSibling => compare x position (left) with parent to check for offset
-            // if no nextSibling => compare x position (right) with parent to check for isolated col-md-10
-
-            // how to differenciate with padding?
-            // -> if the padding value is not identical, could be approximated with a padding constant + an offset column.
-            // -> Take care of padding values in % or other relative units.
-
-            // how to differenciate with margin-auto?
-            // -> does not even seem to work currently
-            // -> investigate what is supposed to happen with that, maybe it shouldn't be there at all
-            // -> all media queries from bootstrap seem to wrongly be there?
-            // -> no usage of horizontal margins in the normal editor (to verify), and if they are detected, they should be handled as an "offset" so it's not wrong not to consider them I guess
-
-            // Any variation in padding create a cluster candidate => to be determined later
-
-            // do we need the mobile interpretation at this stage? Yes, it will
-            // add some missing clusters without any conclusion, and we can easily check
-            // if an element is a cluster in both, only in desktop, or only in mobile
-
-            // TODO: verify that cluster identification works in following cases:
-            // alert block (float),
-            // container/row/col combo with offsets and unfinished rows
-            // normal table
-            // d-flex block without container/row/col?
-
-            // if heuristics are correct -> start implementing "table" conversion
-            // This should resolve almost all layout concerns (need to identify attributes/relevant css properties)
-            // decide which properties we copy from class_to_style, more difficult when applying on tables
-            // next issue would be images, fontawesome to image, and so on
-            // handle outlook with ghost tables
-            // handle colors
-            // handle stylesheets in mail for usage of convert_inline
+            band.addLayoutCluster(layoutCluster);
         }
-        this.htmlStructures.set(layoutType, undefined);
+        for (const band of bands) {
+            // TODO EGGMAIL: sorting is not perfect (clusters with same center position are "identical")
+            band.layoutClusters.sort((layoutCluster1, layoutCluster2) => {
+                const { left: l1, width: w1 } = layoutCluster1;
+                const { left: l2, width: w2 } = layoutCluster2;
+                return l1 + w1 / 2 - (l2 + w2 / 2);
+            });
+        }
+        return Array.from(bands).sort((band1, band2) => band1.top - band2.top);
+    }
+
+    computeLayoutBlock(node, bands) {
+        const layoutBlock = new LayoutBlock(
+            node,
+            bands,
+            this.getBoundingClientRect(
+                node.nodeType === Node.ELEMENT_NODE ? node : this.getNodeClusterRange(node)
+            )
+        );
+        const firstBand = layoutBlock.bands.at(0);
+        const lastBand = layoutBlock.bands.at(-1);
+        const rect = layoutBlock.rect;
+        const bandsRect = {
+            top: firstBand?.top ?? rect.top,
+            bottom: lastBand?.bottom ?? rect.bottom,
+        };
+        for (const band of bands) {
+            for (const layoutCluster of band.layoutClusters) {
+                if (bandsRect.left === undefined || layoutCluster.rect.left < bandsRect.left) {
+                    bandsRect.left = layoutCluster.rect.left;
+                }
+                if (bandsRect.right === undefined || layoutCluster.rect.right > bandsRect.right) {
+                    bandsRect.right = layoutCluster.rect.right;
+                }
+            }
+        }
+        bandsRect.left ??= rect.left;
+        bandsRect.right ??= rect.right;
+        layoutBlock.padding = getContainerPadding(bandsRect, rect);
+        return layoutBlock;
+    }
+
+    computeLayoutBlocks() {
+        const elementToBlocks = this.getLayoutToBlocks();
+        const filter = this.getLayoutFilter();
+        const treeWalker = this.createReferenceTreeWalker(filter);
+        let el = treeWalker.root;
+        filter(el);
+        do {
+            const layoutClusters = this.getLayoutToClusters().get(el);
+            const bands = this.computeLayoutBands(layoutClusters);
+            const layoutBlock = this.computeLayoutBlock(el, bands);
+            elementToBlocks.set(el, layoutBlock);
+        } while ((el = treeWalker.nextNode()));
     }
 
     onUpdateLayoutDimensions(layoutDimensions) {
-        this.layoutDimensions = Object.assign({}, layoutDimensions);
+        this.layoutDimensions = layoutDimensions;
     }
 }
 

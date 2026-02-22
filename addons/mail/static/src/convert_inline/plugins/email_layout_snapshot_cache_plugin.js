@@ -13,6 +13,7 @@ export class LayoutSnapshotCachePlugin extends Plugin {
     static shared = [
         "getBoundingClientRect",
         "getComputedStyle",
+        "getNodeClusterRange",
         "getStylePropertyValue",
         "getStyleHeight",
         "getStyleWidth",
@@ -53,8 +54,8 @@ export class LayoutSnapshotCachePlugin extends Plugin {
         this.styleProperties = new Set(); // properties to register in a snapshot
         this.computedStylesMap = new Map(); // dimensions to WeakMap of element to computed snapshot proxy
         this.domRectProperties = new Set(DOM_RECT_PROPERTIES); // properties of a DOMRect
-        this.boundingClientRectsMap = new Map(); // dimensions to WeakMap of element to bounding client rect snapshot proxy
-        this.dimensionsKey = "undefined";
+        this.boundingClientRectsMap = new Map(); // dimensions to WeakMap of element/range to bounding client rect snapshot proxy
+        this.nodeClusterRangeMap = new WeakMap(); // startNode to endNode->range Map
         this.computedStylesMap.set(this.dimensionsKey, new WeakMap());
         this.boundingClientRectsMap.set(this.dimensionsKey, new WeakMap());
         this.setupProperties();
@@ -109,7 +110,7 @@ export class LayoutSnapshotCachePlugin extends Plugin {
         };
     }
 
-    cachedBoundingClientRectProxyHandler(element) {
+    cachedBoundingClientRectProxyHandler(cluster) {
         return {
             set: () => false,
             deleteProperty: () => false,
@@ -119,7 +120,7 @@ export class LayoutSnapshotCachePlugin extends Plugin {
                     !(key in target) &&
                     this.domRectProperties.has(key)
                 ) {
-                    this.getBoundingClientRectSnapshot(element, target);
+                    this.getBoundingClientRectSnapshot(cluster, target);
                 }
                 return Reflect.get(target, key, receiver);
             },
@@ -148,14 +149,43 @@ export class LayoutSnapshotCachePlugin extends Plugin {
         return styleSnapshot;
     }
 
-    getBoundingClientRectSnapshot(element, rectSnapshot = {}) {
-        const boundingClientRect = element.getBoundingClientRect();
+    /**
+     * @param {HTMLElement|Range} cluster
+     * @param {Object} rectSnapshot
+     * @returns {DOMRect}
+     */
+    getBoundingClientRectSnapshot(cluster, rectSnapshot = {}) {
+        const boundingClientRect = cluster.getBoundingClientRect();
         for (const propertyName of this.domRectProperties) {
             if (!(propertyName in rectSnapshot)) {
                 rectSnapshot[propertyName] = boundingClientRect[propertyName];
             }
         }
         return rectSnapshot;
+    }
+
+    getNodeClusterRange(startNode, endNode = startNode) {
+        let range, rangeMap;
+        const isInReference =
+            this.config.referenceDocument.contains(startNode) &&
+            this.config.referenceDocument.contains(endNode);
+        if (isInReference) {
+            rangeMap = this.nodeClusterRangeMap.get(startNode);
+            range = rangeMap?.get(endNode);
+        }
+        if (!range) {
+            range = startNode.ownerDocument.createRange();
+            range.setStartBefore(startNode);
+            range.setEndAfter(endNode);
+        }
+        if (isInReference) {
+            if (!rangeMap) {
+                rangeMap = new WeakMap();
+                this.nodeClusterRangeMap.set(startNode, rangeMap);
+            }
+            rangeMap.set(endNode, range);
+        }
+        return range;
     }
 
     /**
@@ -183,27 +213,36 @@ export class LayoutSnapshotCachePlugin extends Plugin {
     }
 
     /**
-     * Returns a cached view of `getBoundingClientRect`. The cache is long-lived if the element is in
+     * Returns a cached view of `getBoundingClientRect`. The cache is long-lived if the node is in
      * the reference HTML (associated with a given dimensionsKey), because the reference dimensions
      * are fixed relative to that dimensionsKey, and the cache can be reused if
-     * this function is called on the same element.
+     * this function is called on the same node.
      * The cache is short-lived otherwise (it has its own scope), and a new call to this function
      * will essentially generate a call to `getBoundingClientRect`.
+     * For non-element nodes, the returned boundingClientRect is the one generated from the range
+     * around that node.
      *
-     * @param {HTMLElement} element
+     * @param {Node|Range} cluster
      * @returns {Object} cached bounding client rect
      */
-    getBoundingClientRect(element) {
-        if (this.config.referenceDocument.contains(element)) {
-            // Only the rect of an element inside the referenceDocument can be cached, as
+    getBoundingClientRect(cluster) {
+        const realmNode = cluster.commonAncestorContainer || cluster;
+        if (
+            cluster instanceof realmNode.ownerDocument.defaultView.Node &&
+            cluster.nodeType !== Node.ELEMENT_NODE
+        ) {
+            cluster = this.getNodeClusterRange(cluster);
+        }
+        if (this.config.referenceDocument.contains(realmNode)) {
+            // Only the rect of a node/range inside the referenceDocument can be cached, as
             // the HTML and CSS content inside that document are fixed during conversion.
             const cachedRect =
-                this.boundingClientRectsMap.get(this.dimensionsKey).get(element) ??
-                new Proxy({}, this.cachedBoundingClientRectProxyHandler(element));
-            this.boundingClientRectsMap.get(this.dimensionsKey).set(element, cachedRect);
+                this.boundingClientRectsMap.get(this.dimensionsKey).get(cluster) ??
+                new Proxy({}, this.cachedBoundingClientRectProxyHandler(cluster));
+            this.boundingClientRectsMap.get(this.dimensionsKey).set(cluster, cachedRect);
             return cachedRect;
         }
-        return new Proxy({}, this.cachedBoundingClientRectProxyHandler(element));
+        return new Proxy({}, this.cachedBoundingClientRectProxyHandler(cluster));
     }
 
     /**

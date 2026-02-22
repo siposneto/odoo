@@ -1,5 +1,4 @@
 import { Plugin } from "../plugin";
-import { childNodes } from "@html_editor/utils/dom_traversal";
 import { registry } from "@web/core/registry";
 import { uuid } from "@web/core/utils/strings";
 
@@ -21,16 +20,31 @@ import { uuid } from "@web/core/utils/strings";
 
 export class VDomPlugin extends Plugin {
     static id = "vDomPlugin";
-    static shared = ["getNodeInfo", "renderEmailHtml"];
+    static shared = ["getNodeInfo", "processChildNodes", "renderEmailHtml"];
     resources = {
         render_email_html_handlers: this.renderEmailHtml.bind(this),
-        template_node_created_handlers: this.emptyDesignElementFragment.bind(this),
     };
 
     setup() {
         this.referenceToInfo = new WeakMap();
         this.vNodeToInfo = new WeakMap();
         this.renderIdToInfo = new Map();
+    }
+
+    processChildNodes(node, callback = () => {}) {
+        const nodes = [];
+        let child = node.firstChild;
+        while (child) {
+            const currentChild = child;
+            child = child.nextSibling;
+            if (![Node.ELEMENT_NODE, Node.TEXT_NODE].includes(currentChild.nodeType)) {
+                continue;
+            }
+            if (callback(currentChild) !== false) {
+                nodes.push(currentChild);
+            }
+        }
+        return nodes;
     }
 
     lazyNodeInfoProxyHandler(referenceNode) {
@@ -44,7 +58,7 @@ export class VDomPlugin extends Plugin {
                         referenceNode === this.config.reference
                             ? this.config.referenceDocument.createDocumentFragment()
                             : referenceNode.cloneNode();
-                    const childNodeList = childNodes(referenceNode);
+                    const childNodeList = this.processChildNodes(referenceNode);
                     for (const child of childNodeList) {
                         const nodeInfo = this.getNodeInfo(child);
                         templateNode.appendChild(nodeInfo.vNode);
@@ -56,6 +70,8 @@ export class VDomPlugin extends Plugin {
                     target.fragment.appendChild(templateNode);
                     // Allow other plugins to process the template node
                     // (e.g. add inline style)
+                    // TODO EGGMAIL: evaluate if the style should be applied
+                    // now or later                    
                     this.trigger("template_node_created_handlers", {
                         nodeInfo: receiver,
                         templateNode,
@@ -78,15 +94,16 @@ export class VDomPlugin extends Plugin {
             nodeInfo = this.referenceToInfo.get(node);
             if (!nodeInfo) {
                 const vNode = this.config.referenceDocument.createComment("");
-                nodeInfo = new Proxy(
-                    {
-                        renderId: uuid(),
-                        referenceNode: node,
-                        vNode,
-                        fragment: undefined,
+                const target = {
+                    renderId: uuid(),
+                    referenceNode: node,
+                    vNode,
+                    fragment: undefined,
+                    setLayoutStrategy(strategy) {
+                        target.strategy = strategy;
                     },
-                    this.lazyNodeInfoProxyHandler(node)
-                );
+                };
+                nodeInfo = new Proxy(target, this.lazyNodeInfoProxyHandler(node));
                 this.vNodeToInfo.set(vNode, nodeInfo);
                 // TODO EGGMAIL: maybe agglomerate multiple nodes to a single
                 // "nodeInfo", maybe reword this a `nodePattern`
@@ -111,7 +128,7 @@ export class VDomPlugin extends Plugin {
 
     cloneReferenceFragment(nodeInfo, options = {}) {
         const { withRenderId } = options;
-        const fragment = nodeInfo.fragment;
+        const fragment = nodeInfo.strategy.render();
         const renderFragment = fragment.cloneNode(true);
         const vWalker = fragment.ownerDocument.createTreeWalker(fragment, NodeFilter.SHOW_COMMENT);
         const renderWalker = renderFragment.ownerDocument.createTreeWalker(
@@ -140,7 +157,7 @@ export class VDomPlugin extends Plugin {
         }
         const renderFragment = this.cloneReferenceFragment(nodeInfo, options);
         renderNode.replaceWith(renderFragment);
-        for (const descendant of childNodes(nodeInfo.referenceNode)) {
+        for (const descendant of this.processChildNodes(nodeInfo.referenceNode)) {
             // TODO EGGMAIL: rendering is currently based on `referenceNode`
             // it should be changed to use the "pattern model" -> create a
             // tree of "patterns" and render their fragments
@@ -168,6 +185,9 @@ export class VDomPlugin extends Plugin {
      relevant style is inlined, and the variables it contains are not used
      in the final rendering. Its fragment is therefore emptied.
      */
+    // TODO EGGMAIL NOW: will disappear automatically with strategies, since the
+    // strategy for a node which has no layout is to be ignored, at that point
+    // this function will be obsolete
     emptyDesignElementFragment({ nodeInfo, templateNode }) {
         if (
             templateNode.nodeType === Node.ELEMENT_NODE &&
