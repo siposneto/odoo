@@ -6,9 +6,6 @@ PDP_SENDER_DEFAULT = '0129'
 class ResCompany(models.Model):
     _inherit = 'res.company'
 
-    # Make country_id searchable (it's a related field, not stored by default)
-    country_id = fields.Many2one(comodel_name='res.country', search='_search_country_id')
-
     l10n_fr_pdp_enabled = fields.Boolean(
         string="Enable PDP E-reporting",
         help="Activate Flux 10 e-reporting generation for this company.",
@@ -63,11 +60,6 @@ class ResCompany(models.Model):
         default='auto',
         help="Choose whether the sending cron dispatches ready flows automatically.",
     )
-
-    @api.model
-    def _search_country_id(self, operator, value):
-        """Make country_id searchable by delegating to partner's country."""
-        return [('partner_id.country_id', operator, value)]
 
     def _l10n_fr_pdp_ensure_journal(self):
         """Create the e-reporting journal for each FR company with PDP enabled."""

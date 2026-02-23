@@ -6,15 +6,14 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import Command, api, fields, models, _
 
+from odoo.addons.l10n_fr_pdp_reports.models.pdp_flow import FLOW_OPEN_STATES, FLOW_SENT_STATES
+
 _logger = logging.getLogger(__name__)
 
 
 class PdpFlowAggregator(models.AbstractModel):
     _name = 'l10n.fr.pdp.flow.aggregator'
     _description = 'PDP Flow Aggregator'
-
-    _OPEN_STATES = {'pending', 'building', 'ready', 'error'}
-    _SENT_STATES = {'sent', 'completed'}
 
     # -------------------------------------------------------------------------
     # Public API
@@ -297,15 +296,21 @@ class PdpFlowAggregator(models.AbstractModel):
             transaction_type: Computed scope for the flow (b2c/international/mixed).
             period_end: Period end used to decide when to rebuild pending flows.
             unlink_if_empty: If True, remove any open flow when no moves are found.
-            skip_if_last_sent_same_moves: If True, avoid creating a new RE flow when the last sent one matches.
+            skip_if_last_sent_same_moves: If True, avoid creating a new rectificative flow when the last sent one matches.
         """
-        flow_model = self.env['l10n.fr.pdp.flow']
-        existing_flows = flow_model.search(domain, order='create_date desc')
-        sent_flows = existing_flows.filtered(lambda f: f.state in self._SENT_STATES)
-        open_flows = existing_flows.filtered(lambda f: f.state in self._OPEN_STATES)
+        Flow = self.env['l10n.fr.pdp.flow']
+        existing_flows = Flow.search(domain, order='create_date desc')
+        sent_flows = Flow.browse()
+        open_flows = Flow.browse()
+        target_open_flows = Flow.browse()
+        for flow in existing_flows:
+            if flow.state in FLOW_SENT_STATES:
+                sent_flows |= flow
+            if flow.state in FLOW_OPEN_STATES:
+                open_flows |= flow
 
         want_correction = bool(sent_flows)
-        target_transmission = 'RE' if want_correction else 'IN'
+        target_transmission = 'rectificative' if want_correction else 'initial'
 
         target_open_flows = open_flows.filtered(
             lambda f: f.transmission_type == target_transmission and bool(f.is_correction) == want_correction,
@@ -322,18 +327,18 @@ class PdpFlowAggregator(models.AbstractModel):
         if unlink_if_empty and not moves:
             if flow:
                 flow.unlink()
-            return flow_model.browse(), flow_model.browse()
+            return Flow.browse(), Flow.browse()
 
         if skip_if_last_sent_same_moves and want_correction and not flow and moves:
             last_sent = sent_flows.sorted('create_date')[-1:]
             if last_sent and moves.sorted('id') == last_sent.move_ids.sorted('id'):
-                return last_sent, flow_model.browse()
+                return last_sent, Flow.browse()
 
         changed = False
         if flow:
             changed = flow._synchronize_moves(moves)
         else:
-            flow = flow_model.create({
+            flow = Flow.create({
                 **create_values,
                 'transaction_type': transaction_type,
                 'transmission_type': target_transmission,
@@ -347,7 +352,7 @@ class PdpFlowAggregator(models.AbstractModel):
         if flow.transaction_type != transaction_type:
             flow.transaction_type = transaction_type
 
-        rebuild_flows = flow_model.browse()
+        rebuild_flows = Flow.browse()
         today = fields.Date.context_today(self)
         if changed or not flow.has_payload or (flow.state == 'pending' and today > period_end):
             rebuild_flows |= flow
@@ -368,7 +373,6 @@ class PdpFlowAggregator(models.AbstractModel):
         base_domain = [
             ('company_id', '=', company_id),
             ('currency_id', '=', currency_id),
-            ('flow_type', '=', 'transaction_report'),
         ]
 
         domain = base_domain + [
@@ -385,7 +389,6 @@ class PdpFlowAggregator(models.AbstractModel):
                 'reporting_date': period_start,
                 'currency_id': currency_id,
                 'document_type': 'mixed',
-                'flow_type': 'transaction_report',
                 'report_kind': 'transaction',
                 'operation_type': operation_type,
                 'period_start': period_start,
@@ -416,7 +419,6 @@ class PdpFlowAggregator(models.AbstractModel):
         base_domain = [
             ('company_id', '=', company_id),
             ('currency_id', '=', currency_id),
-            ('flow_type', '=', 'transaction_report'),
         ]
         payment_domain = base_domain + [
             ('report_kind', '=', 'payment'),
@@ -431,7 +433,6 @@ class PdpFlowAggregator(models.AbstractModel):
                 'reporting_date': payment_period_start,
                 'currency_id': currency_id,
                 'document_type': 'sale',
-                'flow_type': 'transaction_report',
                 'report_kind': 'payment',
                 'period_start': payment_period_start,
                 'period_end': payment_period_end,
@@ -491,7 +492,7 @@ class PdpFlowAggregator(models.AbstractModel):
         """Return True when a line should be considered in payment reporting.
 
         Services with option débits (tax_exigibility='on_invoice') are excluded
-        because TVA is already due at invoicing — no payment reporting needed.
+        because VAT is already due at invoicing — no payment reporting needed.
         """
         taxes = line.tax_ids
         if line.product_id:
@@ -503,15 +504,13 @@ class PdpFlowAggregator(models.AbstractModel):
             )
         if not is_service:
             return False
-        # Only report payments for services with TVA à l'encaissement (on_payment)
+        # Only report payments for services with "TVA à l'encaissement" (on_payment)
         return any(t.tax_exigibility == 'on_payment' for t in taxes) if taxes else True
 
     def _is_payment_partial_aml(self, aml):
         """Return True when a reconciled AML corresponds to an actual payment."""
         move = aml.move_id
-        has_origin_payment = 'origin_payment_id' in move._fields and bool(move.origin_payment_id)
-        has_statement_line = 'statement_line_id' in move._fields and bool(move.statement_line_id)
-        return has_origin_payment or has_statement_line
+        return bool(aml.move_id.origin_payment_id or aml.move_id.statement_line_id)
 
     def _get_payment_source_moves(self, company_id, period_start, period_end):
         """Sale docs with payments dated in the payment window."""
@@ -530,12 +529,14 @@ class PdpFlowAggregator(models.AbstractModel):
                 continue
             # Find reconciled payment lines dated in the window.
             for partial in move._get_all_reconciled_invoice_partials():
-                if aml := partial.get('aml'):
-                    if not self._is_payment_partial_aml(aml):
-                        continue
-                    if period_start <= aml.date <= period_end:
-                        result |= move
-                        break
+                aml = partial.get('aml')
+                if (
+                    aml
+                    and (aml.move_id.origin_payment_id or aml.move_id.statement_line_id)
+                    and period_start <= aml.date <= period_end
+                ):
+                    result |= move
+                    break
         # Include invoices that have pending unreconcile events in the period.
         event_moves = self.env['l10n.fr.pdp.payment.event'].sudo().search([
             ('company_id', '=', company_id),
