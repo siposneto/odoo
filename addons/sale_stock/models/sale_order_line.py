@@ -205,6 +205,8 @@ class SaleOrderLine(models.Model):
                 for move in incoming_moves:
                     if move.state != 'done':
                         continue
+                    if not move.origin_returned_move_id and line.product_uom_qty > 0:
+                        continue
                     qty -= move.product_uom._compute_quantity(move.quantity, line.product_uom_id, rounding_method='HALF-UP')
                 line.qty_delivered = qty
 
