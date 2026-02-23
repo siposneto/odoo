@@ -1,8 +1,8 @@
 import { describe, expect, test } from "@odoo/hoot";
 import { queryFirst, setInputRange } from "@odoo/hoot-dom";
-import { contains } from "@web/../tests/web_test_helpers";
+import { contains, onRpc } from "@web/../tests/web_test_helpers";
 import { defineWebsiteModels, setupWebsiteBuilder } from "./website_helpers";
-import { testImg } from "./image_test_helpers";
+import { testImg, testImgSrc } from "./image_test_helpers";
 
 defineWebsiteModels();
 
@@ -591,4 +591,17 @@ test("Should keep colors when changing speed and vice versa", async () => {
     });
 
     expect(imgSelector).toHaveAttribute("data-shape-animation-speed", "2");
+});
+
+test("Don't display the shape option on image that do not have an original src", async () => {
+    const { waitSidebarUpdated } = await setupWebsiteBuilder(`
+        <div class="test-options-target">
+            <img src="${testImgSrc}">
+        </div>
+    `);
+    onRpc("/html_editor/get_image_info", () => ({}));
+
+    await contains(":iframe .test-options-target img").click();
+    await waitSidebarUpdated();
+    expect("[data-label='Shape']").toHaveCount(0);
 });
