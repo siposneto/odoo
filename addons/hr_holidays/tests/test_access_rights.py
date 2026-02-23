@@ -287,8 +287,8 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
     # hr_holidays.group_hr_holidays_manager
 
     @mute_logger('odoo.models.unlink', 'odoo.addons.mail.models.mail_mail')
-    def test_leave_hr_to_validate_by_manager(self):
-        """ Manager validate its own leaves """
+    def test_leave_created_by_manager_automatially_validated(self):
+        """ Manager have their own leaves automatically validated """
         leave_start = date_utils.start_of(date.today() + relativedelta(days=15), 'week')
         manager_leave = self.env['hr.leave'].with_user(self.user_hrmanager_id).create({
             'name': 'Hol manager',
@@ -297,8 +297,6 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
             'request_date_from': leave_start,
             'request_date_to': leave_start + relativedelta(days=1),
         })
-        self.assertEqual(manager_leave.state, 'confirm')
-        manager_leave.action_approve()
         self.assertEqual(manager_leave.state, 'validate')
 
     # ----------------------------------------
@@ -312,15 +310,15 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
         """ A simple user can validate in manager mode if he is leave_manager_id """
         self.work_entry_type.write({'leave_validation_type': 'manager'})
         values = {
-            'name': 'Hol HrUser',
-            'employee_id': self.employee_hruser_id,
+            'name': 'Hol Louis',
+            'employee_id': self.employee_emp2_id,
             'work_entry_type_id': self.work_entry_type.id,
             'state': 'confirm',
         }
-        hr_leave = self.request_leave(self.user_hruser_id, date_utils.start_of(date.today() + relativedelta(days=7), 'week'), 1, values)
+        hr_leave = self.request_leave(self.user_employee2, date_utils.start_of(date.today() + relativedelta(days=7), 'week'), 1, values)
         with self.assertRaises(UserError):
             hr_leave.with_user(self.user_employee_id).action_approve()
-        self.employee_hruser.write({'leave_manager_id': self.user_employee_id})
+        self.employee_emp2.write({'leave_manager_id': self.user_employee_id})
         hr_leave.with_user(self.user_employee_id).action_approve()
 
     # hr_holidays.group_hr_holidays_user
@@ -335,7 +333,7 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
             'work_entry_type_id': self.work_entry_type.id,
             'state': 'confirm',
         }
-        hr_leave = self.request_leave(self.user_hruser_id, date_utils.start_of(date.today() + relativedelta(days=7), 'week'), 1, values)
+        hr_leave = self.request_leave(self.user_employee_id, date_utils.start_of(date.today() + relativedelta(days=7), 'week'), 1, values)
         hr_leave.with_user(self.user_hruser_id).action_approve()
 
     # ----------------------------------------
@@ -351,13 +349,12 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
             'work_entry_type_id': self.work_entry_type.id,
             'state': 'confirm',
         }
-        self.employee_hrmanager.leave_manager_id = self.env['res.users'].browse(1)
+        self.employee_hrmanager.leave_manager_id = self.user_responsible
         leave_date = date_utils.start_of(date.today() + relativedelta(days=7), 'week')
-        hr_leave = self.request_leave(self.user_hruser_id, leave_date, 1, values)
+        hr_leave = self.request_leave(self.user_responsible, leave_date, 1, values)
 
         with self.assertRaises(UserError):
             hr_leave.with_user(self.user_employee_id).action_approve()
-        self.employee_hrmanager.leave_manager_id = self.user_responsible
         hr_leave.with_user(self.user_responsible_id).action_approve()
 
         with self.assertRaises(UserError):
@@ -376,8 +373,8 @@ class TestAccessRightsWrite(TestHrHolidaysAccessRightsCommon):
             'state': 'confirm',
         }
         leave_start = date_utils.start_of(date.today() + relativedelta(days=15), 'week')
-        hr_leave = self.request_leave(self.user_hrmanager_id, leave_start, 1, values).with_user(self.user_hrmanager_id)
-        hr_leave.action_approve()
+        hr_leave = self.request_leave(self.user_employee_id, leave_start, 1, values)
+        hr_leave.with_user(self.user_hrmanager_id).action_approve()
 
     # ----------------------------------------
     # State = Refuse

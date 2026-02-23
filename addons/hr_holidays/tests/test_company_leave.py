@@ -5,7 +5,9 @@ from datetime import date, datetime
 
 from odoo import Command
 from odoo.tests import tagged
+
 from odoo.tests.common import TransactionCase, warmup
+from odoo.addons.mail.tests.common import mail_new_test_user
 
 
 @tagged('company_leave')
@@ -31,6 +33,8 @@ class TestCompanyLeave(TransactionCase):
             'name': 'Standard 40h/week',
         })
 
+        cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=cls.company.ids))
+
         cls.bank_holiday = cls.env['hr.work.entry.type'].create({
             'name': 'Bank Holiday',
             'code': 'Bank Holiday',
@@ -48,8 +52,10 @@ class TestCompanyLeave(TransactionCase):
             'requires_allocation': False,
         })
 
+        cls.user_employee = mail_new_test_user(env=cls.env, login='employee', password='employee', groups='hr_holidays.group_hr_holidays_employee', company_id=cls.company.id)
         cls.employee = cls.env['hr.employee'].create({
             'name': 'My Employee',
+            'user_id': cls.user_employee.id,
             'company_id': cls.company.id,
             'tz': "Europe/Brussels",
         })
@@ -59,7 +65,7 @@ class TestCompanyLeave(TransactionCase):
         # Add a company leave on the second day.
         # Check that leave is split into 2.
 
-        self.env['hr.leave'].create({
+        self.env['hr.leave'].with_user(self.user_employee.id).create({
             'name': 'Hol11',
             'employee_id': self.employee.id,
             'work_entry_type_id': self.paid_time_off.id,
@@ -101,7 +107,7 @@ class TestCompanyLeave(TransactionCase):
         self.paid_time_off.request_unit = 'half_day'
         self.paid_time_off.unit_of_measure = 'day'
 
-        leave = self.env['hr.leave'].create({
+        leave = self.env['hr.leave'].with_user(self.user_employee.id).create({
             'name': 'Hol11',
             'employee_id': self.employee.id,
             'work_entry_type_id': self.paid_time_off.id,
@@ -145,7 +151,7 @@ class TestCompanyLeave(TransactionCase):
         self.paid_time_off.request_unit = 'half_day'
         self.paid_time_off.unit_of_measure = 'day'
 
-        leave = self.env['hr.leave'].create({
+        leave = self.env['hr.leave'].with_user(self.user_employee.id).create({
             'name': 'Hol11',
             'employee_id': self.employee.id,
             'work_entry_type_id': self.paid_time_off.id,
@@ -182,7 +188,7 @@ class TestCompanyLeave(TransactionCase):
         self.paid_time_off.request_unit = 'day'
         self.paid_time_off.unit_of_measure = 'day'
 
-        leave = self.env['hr.leave'].create({
+        leave = self.env['hr.leave'].with_user(self.user_employee.id).create({
             'name': 'Hol11',
             'employee_id': self.employee.id,
             'work_entry_type_id': self.paid_time_off.id,
@@ -227,7 +233,7 @@ class TestCompanyLeave(TransactionCase):
             (0, 0, {'dayofweek': '4', 'hour_from': 13, 'hour_to': 17})
         ]})
 
-        leave = self.env['hr.leave'].create({
+        leave = self.env['hr.leave'].with_user(self.user_employee.id).create({
             'name': 'Hol11',
             'employee_id': self.employee.id,
             'work_entry_type_id': self.paid_time_off.id,
@@ -264,12 +270,15 @@ class TestCompanyLeave(TransactionCase):
         # employees, and check the performances
         # 100 employees - 15 already on holidays that day
 
+        user_leave_responsible = mail_new_test_user(env=self.env, login='leave_responsible', password='leave_responsible', groups='hr_holidays.group_hr_holidays_responsible', company_id=self.company.id)
+
         employees = self.env['hr.employee'].create([{
             'name': 'Employee %s' % i,
-            'company_id': self.company.id
+            'company_id': self.company.id,
+            'leave_manager_id': user_leave_responsible.id,
         } for i in range(100)])
 
-        leaves = self.env['hr.leave'].create([{
+        leaves = self.env['hr.leave'].with_user(user_leave_responsible.id).create([{
             'name': 'Holiday - %s' % employee.name,
             'employee_id': employee.id,
             'work_entry_type_id': self.paid_time_off.id,

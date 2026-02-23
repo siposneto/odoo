@@ -3,6 +3,7 @@
 from datetime import datetime, date
 from odoo.exceptions import ValidationError
 from odoo.tests import Form, freeze_time, tagged
+from odoo.tests.common import new_test_user
 from odoo.addons.hr_holidays.tests.common import TestHolidayContract
 
 
@@ -386,9 +387,11 @@ class TestHolidaysMultiContract(TestHolidayContract):
                 ]
             },
         ])
+        user_employee = new_test_user(self.env, login='employee', groups='hr_holidays.group_hr_holidays_employee')
         employee = self.env['hr.employee'].create({
             'name': "Employee",
             "resource_calendar_id": calendar_partial.id,
+            "user_id": user_employee.id,
         })
         employee.create_version({
             "name": "Full time (5/5)",
@@ -416,7 +419,7 @@ class TestHolidaysMultiContract(TestHolidayContract):
             'unit_of_measure': 'day',
         })
 
-        with Form(self.env['hr.leave'].with_context(default_employee_id=employee.id)) as leave_form:
+        with Form(self.env['hr.leave'].with_user(user_employee.id).with_context(default_employee_id=employee.id)) as leave_form:
             leave_form.work_entry_type_id = work_entry_type
             leave_form.request_date_from = date(2023, 2, 14)  # full-time calendar
             leave_form.request_date_to = date(2023, 2, 14)
