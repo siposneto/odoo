@@ -2628,7 +2628,7 @@ Please change the quantity done or the rounding precision in your settings.""",
             }
         self.product_id.ensure_one()
         return {
-            **parent_record._get_product_price_and_data(self.product_id),
+            'price': self.product_id.standard_price,
             'quantity': self[0].product_uom_qty,
             'readOnly': len(self) > 1,
             'uomDisplayName': len(self) == 1 and self.uom_id.display_name or self.product_id.uom_id.display_name,
