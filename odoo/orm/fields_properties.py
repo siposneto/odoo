@@ -7,6 +7,7 @@ import json
 import typing
 import uuid
 from collections import abc, defaultdict
+import datetime
 from operator import attrgetter
 
 from odoo.exceptions import AccessError, UserError, MissingError
@@ -754,7 +755,7 @@ class Properties(Field):
         except KeyError:
             raise ValueError(f"Invalid operator {operator} for Properties")
 
-        if isinstance(value, str):
+        if isinstance(value, (str, datetime.datetime, datetime.date)):
             sql_left = SQL("(%s ->> %s)", raw_sql_field, property_name)  # JSONified value
             sql_right = SQL("%s", value)
             sql = SQL(
