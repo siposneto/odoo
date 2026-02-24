@@ -27,6 +27,7 @@ export class AutoCompleteInLinkPopover extends AutoComplete {
         ...AutoComplete.props,
         inputClass: { type: String, optional: true },
         updateValue: { type: Function, optional: true },
+        readonly: { type: Boolean, optional: true },
     };
     static template = "website.AutoCompleteInLinkPopover";
 
@@ -62,6 +63,7 @@ patch(LinkPopover.prototype, {
     setup() {
         super.setup();
         this.urlRef = useChildRef();
+        this.readonly = this.props.linkElement.dataset.readOnly === "true";
         useLayoutEffect(
             (el) => {
                 if (el && (this.state.isImage || (!this.state.url && this.state.label))) {
