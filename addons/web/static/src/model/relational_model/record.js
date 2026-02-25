@@ -10,6 +10,7 @@ import {
     getBasicEvalContext,
     getFieldContext,
     getFieldsSpec,
+    getOfflineDisplayName,
     parseServerValue,
 } from "./utils";
 import { ConnectionLostError } from "@web/core/network/rpc";
@@ -188,9 +189,17 @@ export class Record extends DataPoint {
 
     delete() {
         return this.model.mutex.exec(async () => {
-            const unlinked = await this.model.orm.unlink(this.resModel, [this.resId], {
-                context: this.context,
-            });
+            let unlinked = false;
+            try {
+                unlinked = await this.model.orm.unlink(this.resModel, [this.resId], {
+                    context: this.context,
+                });
+            } catch (e) {
+                if (e instanceof ConnectionLostError) {
+                    return this._offlineDelete();
+                }
+                throw e;
+            }
             if (!unlinked) {
                 return false;
             }
@@ -210,6 +219,26 @@ export class Record extends DataPoint {
                 this._setEvalContext();
             }
         });
+    }
+
+    async _offlineDelete() {
+        this._offlineId = this.model.offline.scheduleORM(
+            this.resModel,
+            "unlink",
+            [[this.resId]],
+            { context: this.context },
+            {
+                id: this._offlineId,
+                extras: {
+                    actionId: this.model.env.config.actionId,
+                    actionName: this.model.env.config.actionName,
+                    viewType: this.model.env.config.viewType,
+                    displayName: getOfflineDisplayName(this),
+                    timeStamp: Date.now(),
+                },
+            }
+        );
+        return true;
     }
 
     async discard() {
@@ -340,7 +369,13 @@ export class Record extends DataPoint {
         }
         if (scheduledORM) {
             this._offlineId = scheduledORM.key;
-            this._offlineChanges = this._parseServerValues(scheduledORM.value.extras.changes);
+            if (Object.keys(scheduledORM.value.extras.changes).length) {
+                this._offlineChanges = markRaw(
+                    this._parseServerValues(scheduledORM.value.extras.changes)
+                );
+            } else {
+                this._offlineChanges = markRaw({});
+            }
             this._offlineTimeStamp = scheduledORM.value.extras.timeStamp;
             return this.update(this._offlineChanges);
         }
@@ -1300,13 +1335,7 @@ export class Record extends DataPoint {
                     originalValues: this._formatServerValues(
                         pick(this._values, ...Object.keys(this._offlineChanges))
                     ),
-                    displayName:
-                        this.data.complete_name ||
-                        this.data.name ||
-                        this.data.display_name ||
-                        this.data.x_name ||
-                        this.data.x_studio_name ||
-                        _t("Record"),
+                    displayName: getOfflineDisplayName(this),
                     timeStamp: this._offlineTimeStamp,
                 },
             }

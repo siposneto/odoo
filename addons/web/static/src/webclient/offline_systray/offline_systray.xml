@@ -73,9 +73,24 @@
         <div>
             On <t t-esc="timeStamp"/>
         </div>
-        <t t-foreach="details" t-as="entry" t-key="entry[0]">
+        <t t-if="records.length">
             <div>
-                - <t t-esc="entry[0]"/>: <t t-esc="entry[1]"/><t t-if="entry[2]"> → <t t-esc="entry[2]"/></t>
+                Records:
+                <t t-foreach="records" t-as="record" t-key="record_index">
+                    <div>
+                        - <t t-esc="record"/>
+                    </div>
+                </t>
+            </div>
+        </t>
+        <t t-if="changes.length">
+            <div>
+                <t t-if="records.length">Changes:</t>
+                <t t-foreach="changes" t-as="entry" t-key="entry_index">
+                    <div>
+                        - <t t-esc="entry[0]"/>: <t t-esc="entry[1]"/><t t-if="entry[2]"> → <t t-esc="entry[2]"/></t>
+                    </div>
+                </t>
             </div>
         </t>
     </t>

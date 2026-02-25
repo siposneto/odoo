@@ -5,7 +5,8 @@ import { unique } from "@web/core/utils/arrays";
 import { DataPoint } from "./datapoint";
 import { Operation } from "./operation";
 import { Record as RelationalRecord } from "./record";
-import { getFieldsSpec, resequence } from "./utils";
+import { getFieldsSpec, getOfflineDisplayName, resequence } from "./utils";
+import { ConnectionLostError } from "@web/core/network/rpc";
 
 /**
  * @typedef {import("./record").Record} RelationalRecord
@@ -276,9 +277,17 @@ export class DynamicList extends DataPoint {
             resIds = await this.getResIds(true);
             records = this.records.filter((r) => resIds.includes(r.resId));
         }
-        const unlinked = await this.model.orm.unlink(this.resModel, resIds, {
-            context: this.context,
-        });
+        let unlinked = false;
+        try {
+            unlinked = await this.model.orm.unlink(this.resModel, resIds, {
+                context: this.context,
+            });
+        } catch (e) {
+            if (e instanceof ConnectionLostError) {
+                return this._offlineDeleteRecords(records, resIds);
+            }
+            throw e;
+        }
         if (!unlinked) {
             return false;
         }
@@ -295,6 +304,27 @@ export class DynamicList extends DataPoint {
         }
         await this.model.load();
         return unlinked;
+    }
+
+    async _offlineDeleteRecords(records, resIds) {
+        this.model.offline.scheduleORM(
+            this.resModel,
+            "unlink",
+            [resIds],
+            { context: this.context },
+            {
+                extras: {
+                    actionId: this.model.env.config.actionId,
+                    actionName: this.model.env.config.actionName,
+                    viewType: this.model.env.config.viewType,
+                    displayNames: records.map((r) => getOfflineDisplayName(r)),
+                    displayName: _t("%s Records", records.length),
+                    timeStamp: Date.now(),
+                },
+            }
+        );
+        await this._unSelectAll();
+        return true;
     }
 
     async _multiSave(editedRecord, changes) {
@@ -491,6 +521,13 @@ export class DynamicList extends DataPoint {
         } else {
             return reload();
         }
+    }
+
+    async _unSelectAll() {
+        this.selection.forEach((record) => {
+            record.toggleSelection(false);
+        });
+        this._selectDomain(false);
     }
 
     async _toggleSelection() {
