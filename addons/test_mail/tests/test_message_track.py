@@ -79,18 +79,20 @@ class TestTrackingAPI(TestTrackingCommon):
         with self.mock_mail_gateway(), self.mock_mail_app():
             mixin_records._track_prepare(mixin_records._track_get_fields())
             parent_record_0._track_record(
-                mixin_records, ('many2one_field_id', 'float_field_with_digits', 'selection_field'), body='Manual Tracking Parent 1')
+                mixin_records, ('many2one_field_id', 'many2one_cd_field_id', 'float_field_with_digits', 'selection_field'), body='Manual Tracking Parent 1')
             parent_record_1._track_record(
-                mixin_records, ('many2one_field_id', 'float_field_with_digits', 'selection_field'), body='Manual Tracking Parent 2')
+                mixin_records, ('many2one_field_id', 'many2one_cd_field_id', 'float_field_with_digits', 'selection_field'), body='Manual Tracking Parent 2')
             mixin_records[0].write({
                 'char_field': 'updated 2.0',
                 'many2one_field_id': self.partner_admin.id,
+                'many2one_cd_field_id': self.partner_admin.id,
                 'float_field_with_digits': 15.285,
                 'selection_field': 'first',
             })
             mixin_records[1].write({
                 'char_field': 'updated 2.1',
                 'many2one_field_id': self.partner_employee.id,
+                'many2one_cd_field_id': self.partner_employee.id,
                 'float_field_with_digits': 22.789,
                 'selection_field': 'second',
             })
@@ -100,11 +102,13 @@ class TestTrackingAPI(TestTrackingCommon):
         track_1 = [
             ('float_field_with_digits', 'float', False, 15.285),
             ('many2one_field_id', 'many2one', False, self.partner_admin),
+            ('many2one_cd_field_id', 'many2one', False, self.partner_admin, {'company': self.company_admin}),
             ('selection_field', 'selection', 'SECOND', 'FIRST'),
         ]
         track_2 = [
             ('float_field_with_digits', 'float', False, 22.789),
             ('many2one_field_id', 'many2one', False, self.partner_employee),
+            ('many2one_cd_field_id', 'many2one', False, self.partner_employee, {'company': self.company_admin}),
             # selection field: same value, should not track
         ]
         for msg, expected in zip(self._new_msgs, [
@@ -286,7 +290,7 @@ class TestTrackingAPI(TestTrackingCommon):
         records = self.test_tracking_records.with_env(self.env)[0]
         fieldnames = records._track_get_fields()
         self.assertEqual(fieldnames, {
-            'selection_field', 'text_field', 'many2one_field_id', 'char_field', 'float_field', 'properties',
+            'selection_field', 'text_field', 'many2one_field_id', 'many2one_cd_field_id', 'char_field', 'float_field', 'properties',
             'boolean_field', 'date_field', 'integer_field', 'many2many_field', 'datetime_field', 'one2many_field',
             'float_field_with_digits', 'monetary_field', 'properties_parent_id'
         })
@@ -907,6 +911,7 @@ class TestTrackingInternals(TestTrackingCommon):
             'html_field': '<p>Html Value</p>',
             'integer_field': 42,
             'many2one_field_id': self.test_partner.id,
+            'many2one_cd_field_id': self.test_partner.id,
             'monetary_field': 42.42,
             'selection_field': 'first',
             'text_field': 'text_value',
@@ -924,6 +929,7 @@ class TestTrackingInternals(TestTrackingCommon):
             ('float_field_with_digits', 'float', 0, 3.00001, {}),
             ('integer_field', 'integer', 0, 42, {}),
             ('many2one_field_id', 'many2one', self.env['res.partner'], self.test_partner, {}),
+            ('many2one_cd_field_id', 'many2one', self.env['res.partner'], self.test_partner, {'company': self.company_admin}),
             ('monetary_field', 'monetary', False, 42.42, {'currency': self.env.ref('base.USD')}),
             ('selection_field', 'selection', '', 'FIRST', {}),
             ('text_field', 'text', False, 'text_value', {}),
@@ -935,7 +941,7 @@ class TestTrackingInternals(TestTrackingCommon):
         )
         # check formatting for all field types
         formatted_values_all = new_message.sudo().tracking_value_ids._tracking_value_format()
-        for (field_name, field_type, _, _, _), formatted_vals in zip(tracking_value_list, formatted_values_all):
+        for (field_name, field_type, _, _, _), formatted_vals in zip(tracking_value_list, formatted_values_all, strict=True):
             currency = self.env.ref('base.USD').id if field_type == 'monetary' else False
             precision = None if field_name != 'float_field_with_digits' else (10, 8)
             with self.subTest(field_name=field_name):
@@ -1129,7 +1135,7 @@ class TestTrackingInternals(TestTrackingCommon):
                 ],
             }
         )
-        self.assertEqual(properties_record_1._mail_track_get_field_sequence("properties"), 100,
+        self.assertEqual(properties_record_1._mail_track_get_field_sequence("properties"), 13,
             "Properties field should have the same sequence as their parent")
 
     @users('employee')

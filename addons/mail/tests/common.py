@@ -1091,6 +1091,11 @@ class MockEmail(common.BaseCase, MockSmtplibCase):
                             'Missing "field_info" check on tracking for \'%s\', now mandatory: add %s',
                             tracking.field_id.name or tracking.field_info.get('name', 'Unnamed'), missing_keys,
                         )
+                if tracking.company_id and not additional_info.get('company'):
+                    _logger.warning(
+                        'Missing "company" check on tracking for \'%s\', now mandatory: add %s',
+                        tracking.field_id.name or tracking.field_info.get('name', 'Unnamed'), tracking.company_id,
+                    )
 
             self.assertTrackingValue(
                 tracking, prop_field_string or field_name, prop_type or value_type,
@@ -1132,6 +1137,9 @@ class MockEmail(common.BaseCase, MockSmtplibCase):
             self.assertEqual(tracking.new_value_float, new_value)
         else:
             self.assertEqual(1, 0, f'Tracking: unsupported tracking test on {value_type}')
+
+        if (additional_info or {}).get('company'):
+            self.assertEqual(tracking.company_id, additional_info['company'])
 
         if (additional_info or {}).get('field_info'):
             for key, val in additional_info['field_info'].items():
