@@ -498,7 +498,15 @@ export class DynamicList extends DataPoint {
         const method = state ? "action_archive" : "action_unarchive";
         const context = this.context;
         const resIds = await this.getResIds(isSelected);
-        const action = await this.model.orm.call(this.resModel, method, [resIds], { context });
+        let action;
+        try {
+            action = await this.model.orm.call(this.resModel, method, [resIds], { context });
+        } catch (e) {
+            if (e instanceof ConnectionLostError) {
+                return this._offlineToggleArchive(method, resIds);
+            }
+            throw e;
+        }
         if (
             this.isDomainSelected &&
             resIds.length === this.model.activeIdsLimit &&
@@ -521,6 +529,34 @@ export class DynamicList extends DataPoint {
         } else {
             return reload();
         }
+    }
+
+    async _offlineToggleArchive(method, resIds) {
+        const records = this.records.filter((r) => resIds.includes(r.resId));
+        this.model.offline.scheduleORM(
+            this.resModel,
+            method,
+            [resIds],
+            { context: this.context },
+            {
+                extras: {
+                    actionId: this.model.env.config.actionId,
+                    actionName: this.model.env.config.actionName,
+                    viewType: this.model.env.config.viewType,
+                    changes: {
+                        active: method === "action_archive" ? false : true,
+                    },
+                    originalValues: {
+                        active: method === "action_archive" ? true : false,
+                    },
+                    displayNames: records.map((r) => getOfflineDisplayName(r)),
+                    displayName: _t("%s Records", records.length),
+                    timeStamp: Date.now(),
+                },
+            }
+        );
+        await this._unSelectAll();
+        return true;
     }
 
     async _unSelectAll() {

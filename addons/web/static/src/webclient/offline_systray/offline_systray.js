@@ -43,7 +43,7 @@ class OfflineSystray extends Component {
                     changes: Object.entries(value.extras.changes || {}),
                 },
             };
-            if (value.method === "web_save") {
+            if (["web_save", "action_archive", "action_unarchive"].includes(value.method)) {
                 item.status = value.args[0].length ? _t("Edited") : _t("Created");
                 item.statusColor = value.args[0].length ? "2" : "10";
                 if (value.args[0].length) {

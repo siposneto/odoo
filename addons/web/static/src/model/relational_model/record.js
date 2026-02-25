@@ -357,26 +357,42 @@ export class Record extends DataPoint {
     }
 
     setOfflineChanges(id) {
-        let scheduledORM;
-        if (id) {
-            scheduledORM = this.model.offline.scheduledORM[id];
+        let scheduledORMs;
+        if (this.isNew && !id) {
+            return;
+        }
+        if (this.isNew) {
+            scheduledORMs = [this.model.offline.scheduledORM[id]];
         } else {
-            scheduledORM = Object.values(this.model.offline.scheduledORM).find(
+            scheduledORMs = Object.values(this.model.offline.scheduledORM).filter(
                 (s) =>
                     s.value.extras?.actionId === this.model.env.config.actionId &&
-                    s.value.args[0]?.[0] === this.resId
+                    s.value.args[0]?.includes(this.resId)
             );
         }
-        if (scheduledORM) {
-            this._offlineId = scheduledORM.key;
-            if (Object.keys(scheduledORM.value.extras.changes).length) {
-                this._offlineChanges = markRaw(
-                    this._parseServerValues(scheduledORM.value.extras.changes)
-                );
-            } else {
-                this._offlineChanges = markRaw({});
+        // We can have multi offline changes of the same record.
+        // For instance we can modify the name of a Contact
+        // And from the list view, we can archive that Contact among others.
+        if (scheduledORMs.length) {
+            // We use the offlineId only of a single record edition web_save.
+            this._offlineId = scheduledORMs.find(
+                (s) => s.value.args[0]?.length === 1 && s.value.method === "web_save"
+            )?.key;
+            // We group and apply all the changes of all the editions.
+            this._offlineChanges = markRaw(
+                this._parseServerValues(
+                    Object.assign({}, ...scheduledORMs.map((s) => s.value.extras.changes))
+                )
+            );
+            // We use the largest offlineTimeStamp + 1, this will assure us that the single record edition
+            // is executed after the multi-record editions
+            if (this._offLineId) {
+                // If a single record edition exists, put the offlineTimeStamp to the last +1
+                // If it doesn't exists we will use the Date.now() when saving !
+                this._offlineTimeStamp =
+                    Math.max(...scheduledORMs.map((s) => s.value.extras.timeStamp)) + 1;
             }
-            this._offlineTimeStamp = scheduledORM.value.extras.timeStamp;
+
             return this.update(this._offlineChanges);
         }
     }
@@ -1405,14 +1421,50 @@ export class Record extends DataPoint {
      */
     async _toggleArchive(state) {
         const method = state ? "action_archive" : "action_unarchive";
-        const action = await this.model.orm.call(this.resModel, method, [[this.resId]], {
-            context: this.context,
-        });
+        let action;
+        try {
+            action = await this.model.orm.call(this.resModel, method, [[this.resId]], {
+                context: this.context,
+            });
+        } catch (e) {
+            if (e instanceof ConnectionLostError) {
+                return this._offlineToggleArchive(method);
+            }
+            throw e;
+        }
         if (action && Object.keys(action).length) {
             this.model.action.doAction(action, { onClose: () => this._load() });
         } else {
             return this._load();
         }
+    }
+
+    async _offlineToggleArchive(method) {
+        const changes = {
+            active: method === "action_archive" ? false : true,
+        };
+        this._offLineId = this.model.offline.scheduleORM(
+            this.resModel,
+            method,
+            [[this.resId]],
+            { context: this.context },
+            {
+                id: this._offlineId,
+                extras: {
+                    actionId: this.model.env.config.actionId,
+                    actionName: this.model.env.config.actionName,
+                    viewType: this.model.env.config.viewType,
+                    changes,
+                    originalValues: {
+                        active: method === "action_archive" ? true : false,
+                    },
+                    displayName: getOfflineDisplayName(this),
+                    timeStamp: Date.now(),
+                },
+            }
+        );
+        this.update(changes);
+        return true;
     }
 
     _toggleSelection(selected) {
