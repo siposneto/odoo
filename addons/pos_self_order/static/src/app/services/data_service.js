@@ -5,9 +5,10 @@ import { rpc } from "@web/core/network/rpc";
 
 export const unpatchSelf = patch(PosData.prototype, {
     async loadInitialData() {
+        if (odoo.debug === "assets") {
+            window.performance.mark("pos_data_service_init");
+        }
         const configId = session.data.config_id;
-        const oldLocalData = await this.getCachedServerDataFromIndexedDB();
-        const partners = oldLocalData?.["res.partner"] || [];
         const data = await rpc(`/pos-self/data/${parseInt(configId)}`, {
             access_token: odoo.access_token,
         });
@@ -15,7 +16,6 @@ export const unpatchSelf = patch(PosData.prototype, {
         await this.initIndexedDB(params);
         const localData = await this.getCachedServerDataFromIndexedDB();
         this.initFieldsAndRelations(params);
-        localData["res.partner"] = partners;
         await this.syncInitialData(data, localData);
         return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, value.records]));
     },
