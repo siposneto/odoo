@@ -539,6 +539,12 @@ class MailThread(models.AbstractModel):
     # track data storage / manipulation
     # ------------------------------------------------------
 
+    def _track_clear(self, field_names: Iterable[str] | None = None):
+        super()._track_clear(field_names)
+        # clear post info
+        self.env.cr.precommit.data.pop(f'mail.tracking.message.{self._name}', {})
+        self.env.cr.precommit.data.pop(f'mail.tracking.author.{self._name}', {})
+
     def _track_execute(
         self, track_init_values: dict[int, ValuesType],
         trackings: dict[int, tuple[set[str], list[ValuesType]]]
@@ -650,6 +656,14 @@ class MailThread(models.AbstractModel):
 
     # track template posting
     # ------------------------------------------------------
+
+    def _track_clear_for_template(self):
+        """ Clear template-based only tracking """
+        precommit_data = self.env.cr.precommit.data.get(f'mail.tracking.create.{self._name}', {})
+        for record in self.filtered(lambda r: r.id):
+            precommit_data.pop(record.id, None)
+        if not precommit_data:
+            self.env.cr.precommit.data.pop(f'mail.tracking.create.{self._name}', None)
 
     def _track_prepare_for_template(self, field_names: Iterable[str]):
         """ Prepare template-based message generation based on changes """
