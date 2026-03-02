@@ -56,14 +56,8 @@ class TestOdoobot(MailCommon, TestRecipients):
         channel = self.user_employee.with_user(self.user_employee)._init_odoobot()
 
         kwargs['body'] = 'tagada 😊'
-        last_message = self.assertNextMessage(
-            channel.message_post(**kwargs),
-            sender=self.odoobot,
-            answer=("help",)
-        )
-        channel.execute_command_help()
         self.assertNextMessage(
-            last_message,  # no message will be post with command help, use last odoobot message instead
+            channel.message_post(**kwargs),
             sender=self.odoobot,
             answer=("@OdooBot",)
         )
@@ -81,10 +75,27 @@ class TestOdoobot(MailCommon, TestRecipients):
             'res_model': 'mail.compose.message',
         })
         kwargs['attachment_ids'] = [attachment.id]
-        # For the end of the flow, we only test that the state changed, but not to which
-        # one since it depends on the intalled apps, which can add more steps (like livechat)
         channel.message_post(**kwargs)
         self.assertNotEqual(self.user_employee.odoobot_state, 'onboarding_attachement')
+        kwargs['attachment_ids'] = []
+        kwargs['body'] = 'Thanks'
+        self.assertNextMessage(
+            channel.with_context(canned_response_ids=[1]).message_post(**kwargs),
+            sender=self.odoobot,
+            answer=("/help",)
+        )
+        # The help command is the last step of the onboarding flow, though additional steps
+        # may be added by installed apps (like livechat)
+        last_message = self.env['mail.message'].search(
+            [('res_id', '=', channel.id), ('model', '=', 'discuss.channel')],
+            order='id desc', limit=1
+        )
+        channel.execute_command_help()
+        self.assertNextMessage(
+            last_message,  # no message will be post with command help, use last odoobot message instead
+            sender=self.odoobot,
+            answer=("close this conversation",)
+        )
 
         # Test miscellaneous messages
         self.user_employee.odoobot_state = "idle"
