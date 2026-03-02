@@ -1896,6 +1896,8 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
         """
         :param account.move invoice:
         """
+        self._ubl_import_invoice(invoice, file_data, new=new)
+        return
         AccountTax = self.env['account.tax']
         tree = file_data['xml_tree']
         company = invoice.company_id
