@@ -10,6 +10,7 @@ import {
 } from "@odoo/owl";
 import { LazyComponent, loadBundle } from "@web/core/assets";
 import { browser } from "@web/core/browser/browser";
+import { Dialog } from "@web/core/dialog/dialog";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
@@ -32,6 +33,20 @@ import { CreatePageMessage } from "./create_page_message";
 import { post } from "@web/core/network/http_service";
 
 const websiteSystrayRegistry = registry.category("website_systray");
+
+class ThemeColorsPreviewDialog extends Component {
+    static template = "website.ThemeColorsPreviewDialog";
+    static components = { Dialog };
+    static props = {
+        close: { type: Function },
+        iframeSrc: { type: String },
+        onIframeLoad: { type: Function, optional: true },
+    };
+
+    onIframeLoad(ev) {
+        this.props.onIframeLoad?.(ev.target.contentDocument);
+    }
+}
 
 export class WebsiteBuilderClientAction extends Component {
     static template = "website.WebsiteBuilderClientAction";
@@ -71,6 +86,9 @@ export class WebsiteBuilderClientAction extends Component {
         this.websiteService.websiteRootInstance = undefined;
         this.iframeFallbackUrl = "/website/iframefallback";
         this.iframefallback = useRef("iframefallback");
+        this.themeColorsPreviewUrl = "/website/theme_colors_preview";
+        this.themeColorsPreviewDialogClose = null;
+        this.themeColorsPreviewDocument = null;
 
         this.websiteContent = useRef("iframe");
         this.builderSidebarRef = useRef("builder_sidebar");
@@ -83,7 +101,12 @@ export class WebsiteBuilderClientAction extends Component {
         useSubEnv({
             builderRef: useRef("container"),
         });
-        this.state = useState({ isEditing: false, showSidebar: true, key: 1, is404: false });
+        this.state = useState({
+            isEditing: false,
+            showSidebar: true,
+            key: 1,
+            is404: false,
+        });
         this.websiteContext = useState(this.websiteService.context);
         this.component = useComponent();
 
@@ -102,6 +125,12 @@ export class WebsiteBuilderClientAction extends Component {
                         return;
                     }
                     this.toggleIsMobile(websiteContext.isMobile);
+                    if (websiteContext.showThemeColorsPreview) {
+                        this.openThemeColorsPreviewDialog();
+                    } else {
+                        this.closeThemeColorsPreviewDialog();
+                        this.themeColorsPreviewDocument = null;
+                    }
                 },
                 [this.websiteContext]
             );
@@ -164,6 +193,7 @@ export class WebsiteBuilderClientAction extends Component {
         this.setIframeLoaded();
         this.addSystrayItems();
         onWillDestroy(() => {
+            this.closeThemeColorsPreviewDialog();
             websiteSystrayRegistry.remove("website.WebsiteSystrayItem");
             this.websiteService.currentWebsiteId = null;
             websiteSystrayRegistry.trigger("EDIT-WEBSITE");
@@ -219,10 +249,18 @@ export class WebsiteBuilderClientAction extends Component {
             overlayRef: this.overlayRef,
             iframeLoaded: iframeLoaded,
             isMobile: this.websiteContext.isMobile,
+            mobileBtnDisabled: this.websiteContext.showThemeColorsPreview,
             initialTab: this.initialTab,
             onlyCustomizeTab: this.translation,
             config: {
                 initialTarget: this.target,
+                getThemeColorsPreviewDocument: () => this.themeColorsPreviewDocument,
+                getOperationLoadingDocument: () => {
+                    if (!this.websiteContext.showThemeColorsPreview) {
+                        return undefined;
+                    }
+                    return this.themeColorsPreviewDocument;
+                },
                 builderSidebar: {
                     withHiddenSidebar: async (cb) => {
                         try {
@@ -680,6 +718,46 @@ export class WebsiteBuilderClientAction extends Component {
         // Adding the mobile class directly, to not wait for the component
         // re-rendering.
         this.websiteService.context.isMobile = !this.websiteService.context.isMobile;
+    }
+
+    closeThemeColorsPreview() {
+        this.websiteService.bus.trigger("CLOSE-THEME-COLORS-PREVIEW");
+    }
+
+    openThemeColorsPreviewDialog() {
+        if (this.themeColorsPreviewDialogClose) {
+            return;
+        }
+        this.themeColorsPreviewDialogClose = this.dialog.add(
+            ThemeColorsPreviewDialog,
+            {
+                iframeSrc: this.themeColorsPreviewUrl,
+                onIframeLoad: (document) => {
+                    this.themeColorsPreviewDocument = document;
+                },
+            },
+            {
+                onClose: () => {
+                    this.themeColorsPreviewDialogClose = null;
+                    this.themeColorsPreviewDocument = null;
+                    if (this.websiteContext.showThemeColorsPreview) {
+                        this.closeThemeColorsPreview();
+                        if (this.websiteContext.showThemeColorsPreview) {
+                            this.websiteContext.showThemeColorsPreview = false;
+                        }
+                    }
+                },
+            }
+        );
+    }
+
+    closeThemeColorsPreviewDialog() {
+        if (!this.themeColorsPreviewDialogClose) {
+            return;
+        }
+        const closeDialog = this.themeColorsPreviewDialogClose;
+        this.themeColorsPreviewDialogClose = null;
+        closeDialog();
     }
 
     toggleIsMobile(isMobile) {
