@@ -785,7 +785,6 @@ class HrLeave(models.Model):
                         else:
                             raise ValidationError(self.env._("There is no valid allocation to cover that request."))
                 continue
-
             previous_leave_data = work_entry_type.with_context(
                 ignored_leave_ids=leaves.ids
             ).get_allocation_data(employees, date_from)

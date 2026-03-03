@@ -2150,6 +2150,8 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                 'allocation_type': 'accrual',
             })
             allocation.action_approve()
+            # First level starts on 2024-01-01 and first period end is 2024-02-01 (so one hour is accrued: 0.125)
+            # And multiply 0.25 by 
             self.assert_remaining_leaves_equal(work_entry_type, 2, self.employee_emp, "2024-02-01")
 
     def test_added_type_during_onchange(self):
@@ -3964,7 +3966,8 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                 'date_from': past_date,
             })
             future_date = datetime.date.today() + relativedelta(days=1)
-            allocation._process_accrual_plans(date_to=future_date)
+            allocations_data = allocation._process_accrual_plans(date_to=future_date)
+            allocation._update_accrual_from_data(allocations_data)
 
     def test_accrual_allocation_with_virtual_future_leaves(self):
         """ This test considers a case where the employee has an accrual plan with no carryover and
@@ -4406,14 +4409,14 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             # 12 months  =>  12 accruals as "accrued_gain_time" is "end"  =>  12 * 1 (first level) = 12
             # Do not include the 1 accrued day for 2026-07-01 for the expiring days
             # (otherwise it would be like wasting the days the employee earned trough the last month)
-            ('2026-07-01', leaves := 12, 11),
+            ('2026-07-01', remaining_leaves := 12, 11),
             # The day before 12 days should expire + level transition -> 1 accrual from first level,
             # and another one from the second level (1 + 2)
-            ('2026-09-30', leaves := leaves + 3, 11),
+            ('2026-09-30', remaining_leaves := remaining_leaves + 3, 11),
             # Carryover expires + new monthly accrual
-            ('2026-10-01', leaves := leaves + 2 - 11, 0),
+            ('2026-10-01', remaining_leaves := remaining_leaves + 2 - 11, 0),
             # Accrual keeps going
-            ('2026-11-01', leaves + 2, 0),
+            ('2026-11-01', remaining_leaves + 2, 0),
         ]
 
         for test_date, remaining_leaves, expiring_days in assertions:
