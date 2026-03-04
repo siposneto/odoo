@@ -213,9 +213,15 @@ class WebsiteSaleL10nTW(WebsiteSale):
             **form_data
         )
 
+<<<<<<< 72be98d705e225f663b65e289e11d0b8642ec6f8
         address_values, extra_form_data = self._parse_form_data(form_data)
 
         if request.website.sudo().company_id.account_fiscal_country_id.code == 'TW' and request.website.sudo().company_id._is_ecpay_enabled():
+||||||| 29fd26177a7010c67b34e7cefb7bf895b4f5c0a0
+        if request.website.sudo().company_id.country_id.code == 'TW' and request.website.sudo().company_id._is_ecpay_enabled():
+=======
+        if request.website.sudo().company_id.account_fiscal_country_id.code == 'TW' and request.website.sudo().company_id._is_ecpay_enabled():
+>>>>>>> af7d2b42edf205f33a028def4e10881ebb4330cd
             order_sudo = request.cart
             if address_values.get('company_name'):
                 l10n_tw_edi_is_print = True
