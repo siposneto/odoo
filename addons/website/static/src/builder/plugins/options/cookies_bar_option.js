@@ -23,6 +23,7 @@ class CookiesBarOptionPlugin extends Plugin {
         builder_actions: {
             SelectLayoutAction,
         },
+        no_dropzone_on_click_selector: "#website_cookies_bar",
     };
 
     setup() {

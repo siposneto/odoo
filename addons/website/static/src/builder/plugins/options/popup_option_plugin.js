@@ -36,6 +36,9 @@ class PopupOptionPlugin extends Plugin {
             exclude: "#website_cookies_bar",
             dropIn: ":not(p).oe_structure:not(.oe_structure_solo):not([data-snippet] *), :not(.o_mega_menu):not(p)[data-oe-type=html]:not([data-snippet] *)",
         },
+        // Do not allow drop by snippet group click in another snippet
+        // (e.g., "table of content") unless it is a "s_popup".
+        no_dropzone_on_click_selector: "[data-snippet]:not(.s_popup)",
         builder_actions: {
             // Moves the snippet in #o_shared_blocks to be common to all pages
             // or inside the first editable oe_structure in the main to be on
