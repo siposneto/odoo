@@ -299,6 +299,9 @@ patch(PosStore.prototype, {
         destOrder.course_ids = mergedCourses;
         return result;
     },
+    async syncRestoredOrders(order, newOrder) {
+        await this.syncAllOrders({ orders: [order, newOrder] });
+    },
     async restoreOrdersToOriginalTable(order, unmergeTable) {
         if (!order?.uiState?.unmerge) {
             return false;
@@ -386,8 +389,7 @@ patch(PosStore.prototype, {
                     newOrder.uiState.mappingOrderlinesUuid[detail.formerUuid] = newLine.uuid;
                 }
             }
-
-            await this.syncAllOrders({ orders: [order, newOrder] });
+            await this.syncRestoredOrders(order, newOrder);
             return newOrder;
         }
 
