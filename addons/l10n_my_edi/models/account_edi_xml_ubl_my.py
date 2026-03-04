@@ -79,7 +79,215 @@ class AccountEdiXmlUBLMyInvoisMY(models.AbstractModel):
         vals['document_type_code'] = document_type_code
         vals['original_document'] = original_document
 
+<<<<<<< 26521e947bdf0914089c434223cac35e63e47eb6
     def _add_document_tax_grouping_function_vals(self, vals):
+||||||| 29fd26177a7010c67b34e7cefb7bf895b4f5c0a0
+        other_party = opposite_generic_tin = expected_generic_tin = None
+        # For Myinvois, prepaid amount is defined as a separate node.
+        vals['vals'].get('monetary_total_vals', {}).pop('prepaid_amount', None)
+
+        # We add the company industrial classification to the supplier vals.
+        if vals['vals']['document_type_code'] in ('01', '02', '03', '04'):  # Regular invoices
+            vals['vals']['accounting_supplier_party_vals']['party_vals'].update({
+                'industry_classification_code_attrs': {'name': invoice.company_id.l10n_my_edi_industrial_classification.name},
+                'industry_classification_code': invoice.company_id.l10n_my_edi_industrial_classification.code,
+            })
+
+            other_party = vals["vals"]["accounting_customer_party_vals"]["party_vals"]
+            opposite_generic_tin = 'EI00000000030'
+            expected_generic_tin = 'EI00000000020'
+        elif vals['vals']['document_type_code'] in ('11', '12', '13', '14'):  # Self billed.
+            vals['vals']['accounting_supplier_party_vals']['party_vals'] = self._get_partner_party_vals(invoice.partner_id, role='supplier')
+            vals['vals']['accounting_customer_party_vals']['party_vals'] = self._get_partner_party_vals(invoice.company_id.partner_id, role='customer')
+            vals['vals']['accounting_supplier_party_vals']['party_vals'].update({
+                'industry_classification_code_attrs': {'name': invoice.partner_id.commercial_partner_id.l10n_my_edi_industrial_classification.name},
+                'industry_classification_code': invoice.partner_id.commercial_partner_id.l10n_my_edi_industrial_classification.code,
+            })
+
+            other_party = vals["vals"]["accounting_supplier_party_vals"]["party_vals"]
+            opposite_generic_tin = 'EI00000000020'
+            expected_generic_tin = 'EI00000000030'
+            # Self-billed invoices must use the number given by the supplier.
+            if invoice.ref:
+                vals['vals']['id'] = invoice.ref
+
+        # Switch the generic tin to the correct one when it makes sense (For example when a supplier has the buyer generic tin set)
+        if other_party:
+            for identification_val in other_party['party_identification_vals']:
+                if identification_val.get('id_attrs', {}).get('schemeID') == 'TIN' and identification_val.get('id') == opposite_generic_tin:
+                    identification_val['id'] = expected_generic_tin
+
+        # We ensure that the customer does not have their ttx set (it could be on the record if they're also supplier)
+        customer_identification_vals = [
+            vals for vals in vals['vals']['accounting_customer_party_vals']['party_vals']['party_identification_vals'] if vals.get('id_attrs', {}) != {'schemeID': 'TTX'}
+        ]
+        vals['vals']['accounting_customer_party_vals']['party_vals']['party_identification_vals'] = customer_identification_vals
+
+        # Debit/Credit note original invoice ref.
+        # Applies to credit notes, debit notes, refunds for both invoices and self-billed invoices.
+        # The original document is mandatory; but in some specific cases it will be empty (sending a credit note for an invoice
+        # managed outside Odoo/...)
+        if document_type_code in ('02', '03', '04', '12', '13', '14'):
+            original_document_id = None
+            if original_document:
+                if original_document.l10n_my_edi_file_id:
+                    decoded_vals = self._decode_myinvois_attachment(original_document.l10n_my_edi_file_id)
+                    original_document_id = decoded_vals.get('original_document_id')
+                if not original_document_id and document_type_code in ('12', '13', '14') and original_document.ref:
+                    original_document_id = original_document.ref
+                if not original_document_id:
+                    original_document_id = original_document.name
+
+            vals['vals'].update({
+                'billing_reference_vals': {
+                    'id': original_document_id or 'NA',
+                    'uuid': (original_document and original_document.l10n_my_edi_external_uuid) or 'NA',
+                },
+            })
+
+        vals['vals'].update({
+            'prepaid_payment_vals': {
+                'currency': invoice.currency_id,
+                'currency_dp': self._get_currency_decimal_places(invoice.currency_id),
+                'amount': invoice.amount_total - invoice.amount_residual,
+            },
+        })
+
+        return vals
+
+    def _decode_myinvois_attachment(self, attachment):
+        """ Extract data from MyInvois xml. """
+        def get_node(node, xpath):
+            nodes = node.xpath(xpath)
+            return nodes[0] if nodes else None
+
+        def get_value(node):
+            if node is None:
+                return None
+            return node.text
+
+        vals = {}
+        try:
+            root = etree.fromstring(attachment.raw)
+            invoice_id_node = get_node(root, "//*[local-name()='Invoice']/*[local-name()='ID']")
+        except etree.XMLSyntaxError:
+            # Not an xml
+            return {}
+        except AttributeError:
+            # Not a MyInvois xml
+            return {}
+
+        vals['original_document_id'] = get_value(invoice_id_node)
+        return vals
+
+    def _get_delivery_vals_list(self, invoice):
+=======
+        other_party = opposite_generic_tin = expected_generic_tin = None
+        # For Myinvois, prepaid amount is defined as a separate node.
+        vals['vals'].get('monetary_total_vals', {}).pop('prepaid_amount', None)
+
+        # We add the company industrial classification to the supplier vals.
+        if vals['vals']['document_type_code'] in ('01', '02', '03', '04'):  # Regular invoices
+            vals['vals']['accounting_supplier_party_vals']['party_vals'].update({
+                'industry_classification_code_attrs': {'name': invoice.company_id.l10n_my_edi_industrial_classification.name},
+                'industry_classification_code': invoice.company_id.l10n_my_edi_industrial_classification.code,
+            })
+
+            other_party = vals["vals"]["accounting_customer_party_vals"]["party_vals"]
+            opposite_generic_tin = 'EI00000000030'
+            expected_generic_tin = 'EI00000000020'
+        elif vals['vals']['document_type_code'] in ('11', '12', '13', '14'):  # Self billed.
+            vals['vals']['accounting_supplier_party_vals']['party_vals'] = self._get_partner_party_vals(invoice.partner_id, role='supplier')
+            vals['vals']['accounting_customer_party_vals']['party_vals'] = self._get_partner_party_vals(invoice.company_id.partner_id, role='customer')
+            vals['vals']['accounting_supplier_party_vals']['party_vals'].update({
+                'industry_classification_code_attrs': {'name': invoice.partner_id.commercial_partner_id.l10n_my_edi_industrial_classification.name},
+                'industry_classification_code': invoice.partner_id.commercial_partner_id.l10n_my_edi_industrial_classification.code,
+            })
+
+            other_party = vals["vals"]["accounting_supplier_party_vals"]["party_vals"]
+            opposite_generic_tin = 'EI00000000020'
+            expected_generic_tin = 'EI00000000030'
+            # Self-billed invoices must use the number given by the supplier.
+            if invoice.ref:
+                vals['vals']['id'] = invoice.ref
+
+        # Switch the generic tin to the correct one when it makes sense (For example when a supplier has the buyer generic tin set)
+        if other_party:
+            for identification_val in other_party['party_identification_vals']:
+                if identification_val.get('id_attrs', {}).get('schemeID') == 'TIN' and identification_val.get('id') == opposite_generic_tin:
+                    identification_val['id'] = expected_generic_tin
+
+        # We ensure that the customer does not have their ttx set (it could be on the record if they're also supplier)
+        customer_identification_vals = [
+            vals for vals in vals['vals']['accounting_customer_party_vals']['party_vals']['party_identification_vals'] if vals.get('id_attrs', {}) != {'schemeID': 'TTX'}
+        ]
+        vals['vals']['accounting_customer_party_vals']['party_vals']['party_identification_vals'] = customer_identification_vals
+
+        vals['vals'].update({
+            'prepaid_payment_vals': {
+                'currency': invoice.currency_id,
+                'currency_dp': self._get_currency_decimal_places(invoice.currency_id),
+                'amount': invoice.amount_total - invoice.amount_residual,
+            },
+        })
+
+        # Debit/Credit note original invoice ref.
+        # Applies to credit notes, debit notes, refunds for both invoices and self-billed invoices.
+        # The original document is mandatory; but in some specific cases it will be empty (sending a credit note for an invoice
+        # managed outside Odoo/...)
+        if document_type_code in ('02', '03', '04', '12', '13', '14'):
+            original_document_id = None
+            if original_document:
+                if original_document.l10n_my_edi_file_id:
+                    decoded_vals = self._decode_myinvois_attachment(original_document.l10n_my_edi_file_id)
+                    original_document_id = decoded_vals.get('original_document_id')
+                if not original_document_id and document_type_code in ('12', '13', '14') and original_document.ref:
+                    original_document_id = original_document.ref
+                if not original_document_id:
+                    original_document_id = original_document.name
+
+            vals['vals'].update({
+                'billing_reference_vals': {
+                    'id': original_document_id or 'NA',
+                    'uuid': (original_document and original_document.l10n_my_edi_external_uuid) or 'NA',
+                },
+            })
+
+            # For credit, debit, refund notes, and their self-billed variants,
+            # the PrepaidPayment amount must be set to 0. This ensures the PayableAmount reflects the full refund/adjustment
+            # amount without being reduced by the prepayment, as per MyInvois specifications.
+            vals['vals'].get('monetary_total_vals', {})['payable_amount'] = invoice.amount_total
+            vals['vals']['prepaid_payment_vals']['amount'] = 0
+
+        return vals
+
+    def _decode_myinvois_attachment(self, attachment):
+        """ Extract data from MyInvois xml. """
+        def get_node(node, xpath):
+            nodes = node.xpath(xpath)
+            return nodes[0] if nodes else None
+
+        def get_value(node):
+            if node is None:
+                return None
+            return node.text
+
+        vals = {}
+        try:
+            root = etree.fromstring(attachment.raw)
+            invoice_id_node = get_node(root, "//*[local-name()='Invoice']/*[local-name()='ID']")
+        except etree.XMLSyntaxError:
+            # Not an xml
+            return {}
+        except AttributeError:
+            # Not a MyInvois xml
+            return {}
+
+        vals['original_document_id'] = get_value(invoice_id_node)
+        return vals
+
+    def _get_delivery_vals_list(self, invoice):
+>>>>>>> 3345954c194c8fb3404db07955bfdf3f29ab1bda
         # OVERRIDE 'account_edi_ubl_cii'
         def total_grouping_function(base_line, tax_data):
             return True
