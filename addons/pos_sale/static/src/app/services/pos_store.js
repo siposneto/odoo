@@ -292,8 +292,13 @@ patch(PosStore.prototype, {
         accountTaxHelpers.round_base_lines_tax_details(baseLines, this.company);
 
         if (isPercentage) {
+            const fixed_taxes_amount = baseLines
+                .flatMap((bl) => bl.tax_ids.filter((t) => t.amount_type == "fixed"))
+                .reduce((acc, tax) => acc + tax.amount, 0);
             const percentage = amount / 100.0;
-            amount = baseLines.length ? saleOrder.amount_unpaid * percentage : 0.0;
+            amount = baseLines.length
+                ? (saleOrder.amount_unpaid - fixed_taxes_amount) * percentage
+                : 0.0;
         }
 
         const downPaymentProduct = this.config.down_payment_product_id;
