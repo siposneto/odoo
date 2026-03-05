@@ -208,6 +208,7 @@ registry.category("web_tour.tours").add("test_indexed_db_draft_order", {
         [
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
+<<<<<<< b05ff1aaa6b7ee259309236e3ba082384c0b8440:addons/point_of_sale/static/tests/pos/tours/chrome_tour.js
             ProductScreen.clickDisplayedProduct("Desk Organizer", true, "1.0"),
             refresh(),
             inLeftSide(ProductScreen.orderLineHas("Desk Organizer", "1")),
@@ -217,6 +218,65 @@ registry.category("web_tour.tours").add("test_indexed_db_draft_order", {
                 trigger: `article.product .product-content:has(.product-name:contains("Desk pad")) .product-cart-qty:contains("1")`,
             },
             refresh(),
+||||||| 88f19fb01c668a2808f782326f11e5bf879380c9:addons/point_of_sale/static/tests/tours/chrome_tour.js
+            ProductScreen.clickSubcategory("Parent"),
+            ProductScreen.productIsDisplayed("Product 1"),
+            ProductScreen.productIsDisplayed("Product 2"),
+            ProductScreen.clickSubcategory("Child 1"),
+            ProductScreen.productIsDisplayed("Product 1"),
+            ProductScreen.productIsDisplayed("Product 2").map(negateStep),
+            ProductScreen.clickSubcategory("Child 2"),
+            ProductScreen.productIsDisplayed("Product 1").map(negateStep),
+            ProductScreen.productIsDisplayed("Product 2"),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("CustomerNoteIsPresentAfterRefresh", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Desk Organizer", true, "1.0", "5.10"),
+=======
+            ProductScreen.clickSubcategory("Parent"),
+            ProductScreen.productIsDisplayed("Product 1"),
+            ProductScreen.productIsDisplayed("Product 2"),
+            ProductScreen.clickSubcategory("Child 1"),
+            ProductScreen.productIsDisplayed("Product 1"),
+            ProductScreen.productIsDisplayed("Product 2").map(negateStep),
+            ProductScreen.clickSubcategory("Child 2"),
+            ProductScreen.productIsDisplayed("Product 1").map(negateStep),
+            ProductScreen.productIsDisplayed("Product 2"),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("test_limited_categories_child_product_search", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            // The product in the child category is not pre-loaded (limited product count = 1).
+            // Typing its name should not show it in the local list.
+            ProductScreen.searchProduct("Child Cat Product"),
+            ProductScreen.productIsDisplayed("Child Cat Product").map(negateStep),
+            // Clicking "Search more" triggers loadProductFromDB which queries the server.
+            // With the fix, the domain now includes child category IDs so the product is found.
+            {
+                content: "Click 'Search more' to search for unloaded product on the server",
+                trigger: ".search-more-button button",
+                run: "click",
+            },
+            ProductScreen.productIsDisplayed("Child Cat Product"),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("CustomerNoteIsPresentAfterRefresh", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Desk Organizer", true, "1.0", "5.10"),
+>>>>>>> 8a776634a3ae73f6736c5e09a17e54dd78461378:addons/point_of_sale/static/tests/tours/chrome_tour.js
             inLeftSide([
                 ...ProductScreen.orderLineHas("Desk Organizer", "1"),
                 ...ProductScreen.orderLineHas("Desk Pad", "1"),
