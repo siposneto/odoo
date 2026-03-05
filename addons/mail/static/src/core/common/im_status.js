@@ -16,7 +16,6 @@ imStatusDataRegistry.add(
             busy: "fa fa-minus-circle",
             offline: "fa fa-circle-o",
             bot: "fa fa-heart o-xsmaller o-pt-0_5",
-            default: "fa fa-question-circle",
         },
         title: {
             online: _t("User is online"),
@@ -24,7 +23,6 @@ imStatusDataRegistry.add(
             busy: _t("User is busy"),
             offline: _t("User is offline"),
             bot: _t("User is a bot"),
-            default: _t("No IM status available"),
         },
     },
     { sequence: 100 }

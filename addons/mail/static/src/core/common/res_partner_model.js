@@ -39,6 +39,8 @@ export class ResPartner extends Record {
     debouncedSetImStatus;
     /** @type {string} */
     email;
+    /** @type {boolean} */
+    partner_share;
     /**
      * function = job position (Frenchism)
      *
