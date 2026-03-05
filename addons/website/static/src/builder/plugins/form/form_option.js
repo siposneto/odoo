@@ -45,6 +45,9 @@ export class FormOption extends BaseOptionComponent {
 
         // Get potential message
         const el = this.env.getEditingElement();
+        this.hasVisibleFields = el.querySelector(
+            ".s_website_form_field:not(.s_website_form_dnone)"
+        );
         this.messageEl = el.parentElement.querySelector(".s_website_form_end_message");
         this.showEndMessage = false;
         // Get the email_to value from the data-for attribute if it exists. We

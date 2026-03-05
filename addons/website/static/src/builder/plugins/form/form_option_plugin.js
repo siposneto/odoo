@@ -160,7 +160,7 @@ export class FormOptionPlugin extends Plugin {
             ExistingFieldSelectTypeAction,
             MultiCheckboxDisplayAction,
             SetLabelTextAction,
-            SelectLabelPositionAction,
+            SelectLabelsPositionAction,
             ToggleDescriptionAction,
             SelectTextareaValueAction,
             ToggleRequiredAction,
@@ -1276,19 +1276,32 @@ export class SetLabelTextAction extends BuilderAction {
         return labelEl.textContent;
     }
 }
-export class SelectLabelPositionAction extends BuilderAction {
-    static id = "selectLabelPosition";
+export class SelectLabelsPositionAction extends BuilderAction {
+    static id = "selectLabelsPosition";
     static dependencies = ["websiteFormOption"];
+    setup() {
+        this.fieldSelector = ".s_website_form_field:not(.s_website_form_dnone)";
+    }
     load(context) {
         return this.dependencies.websiteFormOption.prepareFields(context);
     }
-    apply({ editingElement: fieldEl, value, loadResult: fields }) {
-        const field = getActiveField(fieldEl, { fields });
-        field.formatInfo.labelPosition = value;
-        this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
+    apply({ editingElement: formEl, value, loadResult: fields }) {
+        for (const fieldEl of formEl.querySelectorAll(this.fieldSelector)) {
+            const field = getActiveField(fieldEl, { fields });
+            field.formatInfo.labelPosition = value;
+            // Reset label width for the "top" position.
+            if (value === "top") {
+                delete field.formatInfo.labelWidth;
+            }
+            this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
+        }
     }
-    isApplied({ editingElement: fieldEl, value }) {
-        const currentValue = getLabelPosition(fieldEl);
+    isApplied({ editingElement: formEl, value }) {
+        const fieldEls = [...formEl.querySelectorAll(this.fieldSelector)];
+        const labelPositions = fieldEls.map(getLabelPosition);
+        const currentValue = labelPositions.every((val) => val === labelPositions[0])
+            ? labelPositions[0]
+            : false;
         return currentValue === value;
     }
 }
