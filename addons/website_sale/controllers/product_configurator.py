@@ -29,12 +29,9 @@ class WebsiteSaleProductConfiguratorController(SaleProductConfiguratorController
         :return: Whether the product configurator dialog should be shown.
         """
         product_template = request.env['product.template'].browse(product_template_id)
-        single_product_variant = product_template.get_single_product_variant()
-        has_optional_products = bool(
-            product_template.optional_product_ids.filtered(self._should_show_product)
-        )
+        single_product_variant = product_template.with_context(need_has_optional=True).get_single_product_variant()
         return (
-            has_optional_products
+            single_product_variant['has_optional_products']
             or not (single_product_variant.get('product_id') or is_product_configured)
         )
 
@@ -227,7 +224,7 @@ class WebsiteSaleProductConfiguratorController(SaleProductConfiguratorController
         if request.is_frontend:
             return (
                 should_show_product
-                and product_template._is_add_to_cart_possible()
+                and product_template._has_purchasable_variants()
                 and product_template.filtered_domain(request.website.website_domain())
             )
         return should_show_product
