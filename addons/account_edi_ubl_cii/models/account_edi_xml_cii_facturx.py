@@ -384,6 +384,8 @@ class AccountEdiXmlCii(models.AbstractModel):
             'allowance_charge_amount': './{*}ActualAmount',
             'allowance_charge_reason': './{*}Reason',
             'allowance_charge_reason_code': './{*}ReasonCode',
+            'allowance_charge_percent': './{*}CalculationPercent',
+            'allowance_charge_base_amount': './{*}BasisAmount',
             'line_total_amount': './{*}SpecifiedLineTradeSettlement/{*}SpecifiedTradeSettlementLineMonetarySummation/{*}LineTotalAmount',
             'name': [
                 './ram:SpecifiedTradeProduct/ram:Description',
