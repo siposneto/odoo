@@ -579,3 +579,32 @@ class TestWebsiteSaleCart(ProductVariantsCommon, WebsiteSaleCommon):
             # We shouldn't find any abandonned cart if the customer isn't allowed to
             # buy from this website (because their contact belongs to another company)
             self.assertFalse(request.cart)
+
+    def test_description_following_website_sale_order_line(self):
+        product_template = self.env['product.template'].create({
+            'name': "Product with description",
+            'description_sale': "Additional\ninfo.",
+            'attribute_line_ids': [
+                Command.create({
+                    'attribute_id': self.no_variant_attribute.id,
+                    'value_ids': [Command.set(self.no_variant_attribute.value_ids.ids)],
+                }),
+            ],
+        })
+        ptavs = product_template.attribute_line_ids.product_template_value_ids
+        product = product_template.product_variant_id
+        so = self.empty_cart.copy()
+        so.write({
+            'partner_id': self.partner.id,
+            'order_line': [Command.create({
+                'product_id': product.id,
+                'product_no_variant_attribute_value_ids': [Command.set(ptavs[0].ids)],
+            })],
+        })
+        sol = so.order_line
+        description = sol.get_description_following_lines()
+        self.assertEqual(description, [
+            "No variant: extra",
+            "Additional",
+            "info.",
+        ])
