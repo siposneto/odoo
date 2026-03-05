@@ -198,8 +198,12 @@ export class ColorPlugin extends Plugin {
         };
 
         const hexColor = rgbaToHex(color).toLowerCase();
+        const blacklistSelectors = this.getResource("format_node_blacklist_selectors").join(", ");
         const selectedNodes = targetedNodes
             .filter((node) => {
+                if (blacklistSelectors && closestElement(node, blacklistSelectors)) {
+                    return false;
+                }
                 if (mode === "backgroundColor" && color) {
                     return !closestElement(node, "table.o_selected_table");
                 }

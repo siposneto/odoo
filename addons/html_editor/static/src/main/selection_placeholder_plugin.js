@@ -59,6 +59,7 @@ export class SelectionPlaceholderPlugin extends Plugin {
         move_node_blacklist_selectors: PLACEHOLDER_SELECTOR,
         system_node_selectors: PLACEHOLDER_SELECTOR,
         system_classes: BLINKER_CLASS,
+        format_node_blacklist_selectors: PLACEHOLDER_SELECTOR,
     };
 
     setup() {
