@@ -38,7 +38,7 @@ def _lang_get(self):
 
 
 # put POSIX 'Etc/*' entries at the end to avoid confusing users - see bug 1086728
-_tzs = [(tz, tz) for tz in sorted(all_timezones, key=lambda tz: tz if not tz.startswith('Etc/') else '_')]
+_tzs = [(tz, tz) for tz in sorted(all_timezones, key=lambda tz: tz if not tz.startswith('Etc/') else '_') if tz not in {'localtime', 'Factory'}]
 def _tz_get(self):
     return _tzs
 
