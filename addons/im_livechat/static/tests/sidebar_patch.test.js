@@ -509,3 +509,25 @@ test("show looking for help duration in the sidebar", async () => {
         ".o-mail-DiscussSidebarChannel-container:has(:text(Visitor #1)) .o-livechat-LookingForHelp-timer:text(2d)"
     );
 });
+
+test("show looking for help duration for member agents", async () => {
+    mockDate("2026-03-09 14:00:00");
+    const pyEnv = await startServer();
+    pyEnv["res.users"].write([serverState.userId], {
+        group_ids: [serverState.groupLivechatId],
+    });
+    const guestId = pyEnv["mail.guest"].create({ name: "Visitor" });
+    pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId, livechat_member_type: "agent" }),
+            Command.create({ guest_id: guestId, livechat_member_type: "visitor" }),
+        ],
+        channel_type: "livechat",
+        livechat_looking_for_help_since_dt: "2026-03-09 14:00:00",
+        livechat_status: "need_help",
+    });
+    await start();
+    await openDiscuss();
+    await advanceTime(60_000);
+    await contains(".o-mail-DiscussSidebarChannel-container:has(:text(Visitor)) .o-livechat-LookingForHelp-timer:text(1m)");
+});
