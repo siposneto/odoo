@@ -20,6 +20,7 @@ const isUnsplittableQWebElement = (node) =>
             "t-raw",
         ].some((attr) => node.getAttribute(attr)));
 
+export const QWEB_T_OUT = ["t-field", "t-out", "t-esc"];
 const PROTECTED_QWEB_SELECTOR = "[t-esc], [t-raw], [t-out], [t-field]";
 const QWEB_DATA_ATTRIBUTES = [
     "data-oe-t-group",
@@ -37,6 +38,8 @@ export class QWebPlugin extends Plugin {
     static dependencies = ["overlay", "protectedNode", "selection"];
     /** @type {import("plugins").EditorResources} */
     resources = {
+        qweb_directive_selector: "*[t-field],*[t-out],*[t-esc]",
+
         /** Handlers */
         on_selectionchange_handlers: withSequence(8, this.onSelectionChange.bind(this)),
 
