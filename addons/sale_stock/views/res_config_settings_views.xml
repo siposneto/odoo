@@ -18,7 +18,7 @@
             </div>
             <block name="operations_setting_container" position="inside">
                 <setting
-                    id="allow_spontaneous_returns_setting"
+                    id="allow_spontaneous_returns"
                     help="Allow users to return products"
                 >
                     <field name="allow_spontaneous_returns"/>
@@ -35,7 +35,7 @@
                         </div>
                         <button
                             string="Manage Return Reasons"
-                            name="%(stock.action_manage_return_reasons)d"
+                            name="%(stock.action_open_return_reasons)d"
                             type="action"
                             class="btn-link"
                             icon="oi-arrow-right"

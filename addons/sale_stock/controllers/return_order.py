@@ -36,7 +36,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 without_company=True,
             ),
             'returnable_lines': [],
-            'reasons': [{
+            'return_reasons': [{
                 'id': reason.id,
                 'name': reason.name,
             } for reason in request.env['return.reason'].search([])],
@@ -58,9 +58,9 @@ class CustomerPortal(sale_portal.CustomerPortal):
                 if picking.picking_type_code != 'outgoing' or picking.state != 'done':
                     continue
 
-                returned_qty = move.returned_move_ids.filtered(
-                    lambda m: m.state == 'done'
-                ).mapped('quantity')
+                returned_qty = sum(
+                    rm.quantity for rm in move.returned_move_ids if rm.state == 'done'
+                )
                 remaining_delivered_qty = move.quantity - returned_qty
                 if remaining_delivered_qty:
                     return_data['returnable_lines'].append({
@@ -98,7 +98,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
         }
 
         pdf = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
-            'sale_stock.action_report_return_slip',
+            'sale_stock.action_report_return_label',
             list(return_product_qty_by_delivery.keys()), data=return_data,
         )[0]
         pdfhttpheaders = [

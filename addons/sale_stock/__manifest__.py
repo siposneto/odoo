@@ -33,8 +33,7 @@ Preferences
         'views/stock_reference_views.xml',
 
         'report/stock_report_deliveryslip.xml',
-        'report/return_reason_report.xml',
-        'report/return_slip_report.xml',
+        'report/return_label.xml',
 
         'data/mail_templates.xml',
         'data/return_reason_data.xml',

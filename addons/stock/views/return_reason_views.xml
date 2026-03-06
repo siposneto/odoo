@@ -14,7 +14,7 @@
     </record>
 
     <!-- Actions -->
-    <record id="action_manage_return_reasons" model="ir.actions.act_window">
+    <record id="action_open_return_reasons" model="ir.actions.act_window">
         <field name="name">Return Reasons</field>
         <field name="res_model">return.reason</field>
         <field name="view_mode">list,form</field>

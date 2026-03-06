@@ -274,10 +274,6 @@ class SaleOrder(models.Model):
             and self.effective_date.date() >= (
                 today - relativedelta(days=self.company_id.return_validity_days)
             )
-            and any(
-                line.product_id.type == 'consu'
-                for line in self.order_line
-            )
         )
 
     def _get_action_view_picking(self, pickings):

@@ -22,19 +22,19 @@
                                     <div>
                                         <h6 class="o_line_clamp mb-1" t-out="line.name"/>
                                         <div t-if="line.lot_name" class="small">
-                                            Lot/Serial Number: <strong><t t-out="line.lot_name" /></strong>
+                                            Lot/Serial Number:
+                                            <strong><t t-out="line.lot_name"/></strong>
                                         </div>
                                         <div t-if="line.delivery_name" class="small">
-                                            Delivery: <strong><t t-out="line.delivery_name" /></strong>
+                                            Delivery:
+                                            <strong><t t-out="line.delivery_name"/></strong>
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td class="d-flex d-sm-table-cell align-items-center justify-content-between w-sm-25 pb-3 p-0 text-sm-end">
                                 <span
-                                    t-out="formatCurrency(
-                                        line.price, line.currency
-                                    )"
+                                    t-out="formatCurrency(line.price, line.currency)"
                                     class="o_return_order_dialog_price h6 d-block mb-0 mb-sm-2 text-nowrap fw-bold text-end"
                                 />
                                 <QuantityButtons
@@ -59,7 +59,7 @@
                     <option value="" disabled="disabled" selected="selected">
                         Select a reason...
                     </option>
-                    <t t-foreach="content.reasons" t-as="reason" t-key="reason.id">
+                    <t t-foreach="content.return_reasons" t-as="reason" t-key="reason.id">
                         <option t-att-value="reason.id" t-out="reason.name"/>
                     </t>
                 </select>
@@ -67,7 +67,8 @@
             <t t-set-slot="footer">
                 <t t-set="noProductAndNoReason" t-value="this.state.returnableLines.every(
                         line => (line.quantity || 0) === 0
-                    ) || !this.state.returnReason" />
+                    ) || !this.state.returnReason"
+                />
                 <button
                     name="continue"
                     class="btn btn-primary"
@@ -76,7 +77,9 @@
                 >
                     Continue
                 </button>
-                <small t-if="noProductAndNoReason" class="ms-2 text-muted">Select at least one product and a return reason.</small>
+                <small t-if="noProductAndNoReason" class="ms-2 text-muted">
+                    Select at least one product and a return reason.
+                </small>
             </t>
         </Dialog>
         <WarningDialog

@@ -13,9 +13,6 @@ class SaleOrderLine(models.Model):
             return self.name
         return super()._get_line_header()
 
-    def _has_regular_product(self):
-        return self.reward_id.reward_type != 'discount' and super()._has_regular_product()
-
     def _is_reorder_allowed(self):
         # Hide all types of rewards from reorder
         return not self.reward_id and super()._is_reorder_allowed()

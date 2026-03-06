@@ -50,14 +50,14 @@ export class ReturnOrderDialog extends Component {
     //--------------------------------------------------------------------------
 
     setQuantity(line, quantity) {
+        if (line.quantity === quantity) return;
+
         if (quantity < 0) {
             quantity = 0;
-        } else if (quantity > line.order_qty) {
-            quantity = line.order_qty;
+        } else if (quantity > line.delivered_qty) {
+            quantity = line.delivered_qty;
         }
-        if (line.quantity === quantity) {
-            return false;
-        }
+
         line.quantity = quantity;
         return true;
     }
@@ -93,6 +93,7 @@ export class ReturnOrderDialog extends Component {
             && !!selectedLines[0].shipping_label_url
 
         );
+        // Don't display cancel button for multiple pickings
         const cancelFunction = isSinglePickingWithLabel ?  () => {
             this._downloadShippingLabel(selectedLines[0].shipping_label_url);
         } : undefined;
@@ -105,10 +106,10 @@ export class ReturnOrderDialog extends Component {
             }),
             confirmLabel: _t("Download Return Label"),
             confirm: async () => await this._downloadReturnLabel(selectedLines, returnReasonValue),
-            // Used cancel button as downloading shipping label
+            // Used cancel button as downloading shipping label button
             cancelLabel: _t("Download Shipping Label"),
             cancel: cancelFunction,
-            size: "md",
+            size: 'md',
         });
     }
 

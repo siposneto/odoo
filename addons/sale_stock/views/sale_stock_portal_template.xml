@@ -6,7 +6,7 @@
         inherit_id="sale.sale_order_portal_template"
     >
         <div id="print_invoice_sidebar_button" position="after">
-            <t t-if="sale_order.with_user(request.env.user).sudo()._display_return_button()">
+            <t t-if="sale_order.sudo()._display_return_button()">
                 <button
                     class="btn btn-light o_return_button"
                     t-att-data-sale-order-id="sale_order.id"

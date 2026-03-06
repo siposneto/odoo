@@ -5,7 +5,7 @@ from odoo import fields, models
 
 class ReturnReason(models.Model):
     _name = 'return.reason'
-    _description = "Reason to return delivered product(s)."
+    _description = "Return Reason"
     _order = 'sequence'
 
     name = fields.Char(required=True, translate=True)

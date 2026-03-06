@@ -12,7 +12,7 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
     )
     return_validity_days = fields.Integer(
-        related="company_id.return_validity_days",
+        related='company_id.return_validity_days',
         readonly=False,
     )
     security_lead = fields.Integer(related='company_id.security_lead', string="Security Lead Time", readonly=False)
