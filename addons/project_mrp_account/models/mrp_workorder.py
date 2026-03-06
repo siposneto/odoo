@@ -8,6 +8,8 @@ class MrpWorkorder(models.Model):
 
     def _create_or_update_analytic_entry_for_record(self, value, hours):
         super()._create_or_update_analytic_entry_for_record(value, hours)
+        if not self.production_id.picking_type_id.analytic_costs:
+            return
         project = self.production_id.project_id
         mo_analytic_line_vals = self.env['account.analytic.account']._perform_analytic_distribution(project._get_analytic_distribution(), value, hours, self.mo_analytic_account_line_ids, self)
         if mo_analytic_line_vals:

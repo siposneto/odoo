@@ -8,6 +8,8 @@ class StockMove(models.Model):
     _inherit = 'stock.move'
 
     def _get_analytic_distribution(self):
+        if not self.raw_material_production_id.picking_type_id.analytic_costs:
+            return super()._get_analytic_distribution()
         distribution = self.raw_material_production_id.project_id._get_analytic_distribution()
         return distribution or super()._get_analytic_distribution()
 
