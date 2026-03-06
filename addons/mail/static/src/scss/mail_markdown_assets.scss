@@ -1,0 +1,20 @@
+/* Style for the markdown preview */
+.wrap {
+    padding: 20px;
+}
+
+img {
+    max-width: 30%;
+    margin: auto;
+    display: block;
+}
+
+td, th {
+    border: 1px solid;
+    padding: 5px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    margin-bottom: 5px;
+    margin-top: 15px;
+}
