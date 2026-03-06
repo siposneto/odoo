@@ -730,8 +730,12 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if product_product and not product_template:
             product_template = product_product.product_tmpl_id
 
-        if product_product and product_product.product_variant_image_ids:
-            product_product.product_variant_image_ids.unlink()
+        product_variant_images = product_template.product_template_image_ids.filtered(
+            lambda img: img._is_applicable_to_variant(product_product) and img.attribute_value_ids
+        ) if product_product else False
+
+        if product_product and product_variant_images:
+            product_product.product_variant_images.unlink()
         else:
             product_template.product_template_image_ids.unlink()
 
