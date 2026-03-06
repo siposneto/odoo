@@ -330,13 +330,17 @@ export class KanbanRenderer extends Component {
     }
 
     get canResequenceRecords() {
-        const { isGrouped, orderBy, resModel } = this.props.list;
+        const { isGrouped, orderBy } = this.props.list;
         const { handleField, recordsDraggable } = this.props.archInfo;
-        const indexToCheck = resModel === 'product.image' ? 1 : 0;
+        const indexToCheck = this.resequenceOrderIndex;
         return Boolean(
             recordsDraggable &&
                 (isGrouped || (handleField && (!orderBy[indexToCheck] || orderBy[indexToCheck].name === handleField)))
         );
+    }
+
+    get resequenceOrderIndex() {
+        return 0;
     }
 
     get canShowExamples() {

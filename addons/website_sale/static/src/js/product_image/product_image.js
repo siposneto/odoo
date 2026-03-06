@@ -52,7 +52,7 @@ export class ProductImage extends Component {
             [productTmplId],
         );
 
-        this.state.checkedIds = new Set(this.record.data[this.props.name]._currentIds);
+        this.state.checkedIds = new Set(this.record.data[this.props.name].currentIds);
     }
 
     async toggleValue(valueId) {

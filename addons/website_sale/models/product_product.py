@@ -2,7 +2,7 @@
 
 from collections import OrderedDict
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.http import request
 
@@ -14,22 +14,18 @@ class ProductProduct(models.Model):
     variant_ribbon_id = fields.Many2one(string="Variant Ribbon", comodel_name='product.ribbon')
     website_id = fields.Many2one(related='product_tmpl_id.website_id', readonly=False)
 
-    # product_variant_image_ids = fields.Many2many(
-    #     'product.image',
-    #     string="Extra Variant Images",
-    #     relation='product_image_product_variant_rel',
-    #     column1='product_variant_id',
-    #     column2='product_image_id',
-    # )
-
     product_variant_image_ids = fields.Many2many(
         'product.image',
         compute='_compute_product_variant_image_ids',
-        inverse='_inverse_product_variant_image_ids',
         relation='product_image_product_variant_rel',
         column1='product_variant_id',
         column2='product_image_id',
     )
+    product_template_image_ids = fields.One2many(
+        related='product_tmpl_id.product_template_image_ids',
+        readonly=False,
+    )
+    is_main_image_manually_set = fields.Boolean(default=False)
 
     base_unit_count = fields.Float(
         string="Base Unit Count",
@@ -61,6 +57,7 @@ class ProductProduct(models.Model):
 
     #=== COMPUTE METHODS ===#
 
+    @api.depends('product_tmpl_id.product_template_image_ids')
     def _compute_product_variant_image_ids(self):
         for product in self:
             product.product_variant_image_ids = (
@@ -68,10 +65,6 @@ class ProductProduct(models.Model):
                     lambda img: img._is_applicable_to_variant(product)
                 )
             )
-
-    def _inverse_product_variant_image_ids(self):
-        for product in self:
-            product.product_tmpl_id.product_template_image_ids |= product.product_variant_image_ids
 
     def _get_base_unit_price(self, price):
         self.ensure_one()
@@ -262,15 +255,6 @@ class ProductProduct(models.Model):
                 ('product_id', 'in', self.ids),
                 ('order_id', 'any', [('website_id', '!=', False)]),
             ]).unlink()
-
-        if 'product_variant_image_ids' in vals:
-            removed_image_ids = [
-                cmd[1] for cmd in vals['product_variant_image_ids']
-                if cmd[0] == 3
-            ]
-            if removed_image_ids:
-                self.env['product.image'].browse(removed_image_ids).unlink()
-
         return super().write(vals)
 
     def _is_in_wishlist(self):
@@ -317,17 +301,11 @@ class ProductProduct(models.Model):
         self.ensure_one()
         return self.env['website'].image_url(self, 'image_1024')
 
-    def _set_main_image_from_extra_images(self):
-        for product in self:
-            first_extra_image = (
-                product.product_tmpl_id.product_template_image_ids.filtered(
-                    lambda img: img._is_applicable_to_variant(product)
-                )
-            ).sorted(key=lambda img: (not bool(img.attribute_value_ids), img.sequence))[:1]
-
-            product.image_variant_1920 = (
-                first_extra_image.image_1920 if first_extra_image else False
-            )
-
-            if product == product.product_tmpl_id.product_variant_id:
-                product.product_tmpl_id.image_1920 = product.image_variant_1920
+    def _set_image_1920(self):
+        super()._set_image_1920()
+        self.is_main_image_manually_set = True
+        self.product_tmpl_id.product_template_image_ids.create({
+            'name': self.name,
+            'image_1920': self.image_variant_1920,
+            'attribute_value_ids': [Command.set(self.product_template_attribute_value_ids.ids)],
+        })

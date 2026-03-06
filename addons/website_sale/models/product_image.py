@@ -48,7 +48,30 @@ class ProductImage(models.Model):
 
     has_attribute_value = fields.Boolean(compute='_compute_has_attribute_value', store=True)
 
+    is_primary_or_secondary = fields.Selection(
+        [
+            ('primary', "Primary"),
+            ('secondary', "Secondary"),
+        ],
+        default=False,
+        compute='_compute_primary_secondary',
+    )
+
     #=== COMPUTE METHODS ===#
+
+    def _compute_primary_secondary(self):
+        for template in self.mapped('product_tmpl_id'):
+            images = template.product_template_image_ids.sorted('sequence')
+
+            primary = images.filtered(lambda i: i.image_1920 == template.image_1920)[:1]
+
+            secondary = (images - primary).filtered(
+                lambda i: not i.attribute_value_ids and i != primary
+            )[:1]
+
+            (images - primary - secondary).is_primary_or_secondary = False
+            primary.is_primary_or_secondary = 'primary'
+            secondary.is_primary_or_secondary = 'secondary'
 
     @api.depends('attribute_value_ids')
     def _compute_has_attribute_value(self):
@@ -85,27 +108,6 @@ class ProductImage(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-    #     """
-    #         We don't want the default_product_tmpl_id from the context
-    #         to be applied if we have a product_variant_ids set to avoid
-    #         having the variant images to show also as template images.
-    #         But we want it if we don't have a product_variant_ids set.
-    #     """
-    #     context_without_template = self.with_context({k: v for k, v in self.env.context.items() if k != 'default_product_tmpl_id'})
-    #     normal_vals = []
-    #     variant_vals_list = []
-
-    #     for vals in vals_list:
-    #         if vals.get('product_variant_ids') and 'default_product_tmpl_id' in self.env.context:
-    #             if not vals.get('attribute_value_ids'):
-    #                 variant = self.env['product.product'].browse(vals['product_variant_ids'][0][1])
-    #                 vals['attribute_value_ids'] = [
-    #                     Command.set(variant.product_template_attribute_value_ids.ids)
-    #                 ]
-    #             variant_vals_list.append(vals)
-    #         else:
-    #             normal_vals.append(vals)
-
         images = super().create(vals_list)
         images._sync_variant_images()
         return images
@@ -114,15 +116,19 @@ class ProductImage(models.Model):
         res = super().write(vals)
         if 'attribute_value_ids' in vals:
             self._sync_variant_images()
+            return res
 
         if 'sequence' in vals or 'image_1920' in vals:
-            self.mapped('product_variant_ids')._set_main_image_from_extra_images()
+            templates = self.mapped('product_tmpl_id')
+            variants = self.mapped('product_variant_ids')
+            templates._set_main_image_from_extra_images(variants)
         return res
 
     def unlink(self):
-        variants = self.product_variant_ids
+        templates = self.mapped('product_tmpl_id')
+        variants = self.mapped('product_variant_ids')
         res = super().unlink()
-        variants._set_main_image_from_extra_images()
+        templates._set_main_image_from_extra_images(variants)
         return res
 
     # === BUSINESS METHODS === #
@@ -132,7 +138,8 @@ class ProductImage(models.Model):
 
         For each image, this method computes the set of product variants that match the image's
         attribute values and updates the image's linked variants accordingly. Images without
-        attribute value are not applied to any variant.
+        attribute value are applied to all variants of the template. If an image is not linked
+        to any template, it is not applied to any variant.
 
         :return: None
         :rtype: None
@@ -158,7 +165,9 @@ class ProductImage(models.Model):
 
             impacted_variants |= (old_variants | new_variants)
 
-        impacted_variants._set_main_image_from_extra_images()
+        impacted_variants.mapped('product_tmpl_id')._set_main_image_from_extra_images(
+            impacted_variants
+        )
 
     def _is_applicable_to_variant(self, variant):
         """Check whether this image applies to the given product variant.

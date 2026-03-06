@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from werkzeug import urls
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import float_is_zero, is_html_empty
@@ -127,6 +127,7 @@ class ProductTemplate(models.Model):
         inverse_name='product_tmpl_id',
         copy=True,
     )
+    is_main_image_manually_set = fields.Boolean(default=False)
 
     base_unit_count = fields.Float(
         string="Base Unit Count",
@@ -266,26 +267,16 @@ class ProductTemplate(models.Model):
             and not ('media_iframe_video' in description_ecommerce or 'data-embedded' in description_ecommerce)  # don't remove "empty" video div
         ):
             vals['description_ecommerce'] = ''
+        if 'image_1920' in vals and not self.env.context.get('from_extra_image'):
+            self.is_main_image_manually_set = True
+            self.product_template_image_ids.create({
+                'name': self.name,
+                'image_1920': vals['image_1920'],
+                'product_tmpl_id': self.id,
+            })
         return super().write(vals)
 
     #=== BUSINESS METHODS ===#
-
-    def get_attribute_values_for_image_assignment(self):
-        return [
-            {
-                'id': line.attribute_id.id,
-                'values': [
-                    {
-                        'id': ptav.id,
-                        'name': ptav.name,
-                    }
-                    for ptav in line.product_template_value_ids
-                    if ptav.ptav_active
-                ],
-            }
-            for line in self.attribute_line_ids
-            if line.attribute_id.create_variant != 'no_variant'
-        ]
 
     def _prepare_variant_values(self, combination):
         variant_dict = super()._prepare_variant_values(combination)
@@ -1162,3 +1153,60 @@ class ProductTemplate(models.Model):
         self.ensure_one()
 
         return bool(self.valid_product_template_attribute_line_ids)
+
+    def get_attribute_values_for_image_assignment(self):
+        return [
+            {
+                'id': line.attribute_id.id,
+                'values': [
+                    {
+                        'id': ptav.id,
+                        'name': ptav.name,
+                    }
+                    for ptav in line.product_template_value_ids
+                    if ptav.ptav_active
+                ],
+            }
+            for line in self.attribute_line_ids
+            if line.attribute_id.create_variant != 'no_variant'
+        ]
+
+    def _set_main_image_from_extra_images(self, variants=None):
+        for template in self:
+            variants = variants.filtered(lambda v: v.product_tmpl_id == template) if variants else template.product_variant_ids
+            images = template.product_template_image_ids.sorted('sequence')
+
+            for variant in variants:
+                if variant.is_main_image_manually_set:
+                    continue
+
+                image = next(
+                    (img for img in images if img._is_applicable_to_variant(variant) and img.attribute_value_ids),
+                    None,
+                )
+                variant.image_variant_1920 = image.image_1920 if image else False
+
+            if template.is_main_image_manually_set:
+                continue
+
+            template_image = next((img for img in images if not img.attribute_value_ids), None)
+
+            new_image = (
+                template_image.image_1920
+                if template_image
+                else next(
+                    (v.image_variant_1920 for v in template.product_variant_ids if v.image_variant_1920),
+                    False,
+                )
+            )
+
+            if template.image_1920 != new_image:
+                template.with_context(from_extra_image=True).image_1920 = new_image
+
+    def _get_primary_and_secondary_images(self):
+        self.ensure_one()
+        images = self.product_template_image_ids
+        return (
+            images.filtered(lambda i: i.is_primary_or_secondary == 'primary')[:1],
+            images.filtered(lambda i: i.is_primary_or_secondary == 'secondary')[:1],
+        )

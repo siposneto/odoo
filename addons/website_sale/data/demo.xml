@@ -1071,7 +1071,7 @@
         <record id="consu_delivery_02_extra_image" model="product.image">
             <field name="name">Large Meeting Table - Context View</field>
             <field name="sequence">10</field>
-            <field name="product_tmpl_id" ref="product.product_delivery_02_product_template"/>
+            <field name="product_tmpl_id" ref="product.consu_delivery_02_product_template"/>
             <field name="image_1920" type="base64" file="website_sale/static/src/img/products_demo/product_product_46-image_02.jpg"/>
         </record>
 
@@ -1113,7 +1113,8 @@
         <record id="consu_delivery_01_extra_image" model="product.image">
             <field name="name">Two-Seat Sofa - Context View</field>
             <field name="sequence">10</field>
-            <field name="product_tmpl_id" ref="product.product_delivery_01_product_template"/>
+            <field name="product_tmpl_id" ref="product.consu_delivery_01_product_template"/>
+            <field name="attribute_value_ids" eval="[Command.set([ref('product.pav_sofa_linen')])]"/>
             <field name="image_1920" type="base64" file="website_sale/static/src/img/products_demo/product_product_d01_image_02.jpg"/>
         </record>
 

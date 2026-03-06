@@ -136,27 +136,6 @@
         </field>
     </record>
 
-    <record id="product_product_normal_website_form_view" model="ir.ui.view">
-        <field name="name">product.product.normal.view.website</field>
-        <field name="model">product.product</field>
-        <field name="inherit_id" ref="product.product_normal_form_view"/>
-        <field name="arch" type="xml">
-            <field name="categ_id" position="before">
-                <label for="base_unit_count" groups="website_sale.group_show_uom_price"/>
-                <div name="base_unit_price" groups="website_sale.group_show_uom_price" class="d-flex flex-row">
-                    <field name="base_unit_count" style="width: 4rem;"/>
-                    <field name="base_unit_id" options="{'no_open': True}" placeholder="Specify unit" style="width: 10rem;"/>
-                    <div class="d-flex flex-row" invisible="base_unit_price == 0">
-                        (<field name="base_unit_price" class="oe_inline"/> / <field name="base_unit_name" class="oe_inline"/>)
-                    </div>
-                </div>
-            </field>
-            <field name="image_1920" position="attributes">
-                <attribute name="readonly">1</attribute>
-            </field>
-        </field>
-    </record>
-
     <record id="product_template_form_view" model="ir.ui.view">
         <field name="name">product.template.product.website.form</field>
         <field name="model">product.template</field>
@@ -169,9 +148,6 @@
             <group name="upsell" position="attributes">
                 <attribute name="invisible">0</attribute>
             </group>
-            <field name="image_1920" position="attributes">
-                <attribute name="readonly">1</attribute>
-            </field>
             <group name="upsell" position="inside">
                 <field name="accessory_product_ids" widget="many2many_tags"
                        domain="[('sale_ok', '=', True)]"
@@ -244,6 +220,34 @@
         </field>
     </record>
 
+    <record id="product_product_normal_website_form_view" model="ir.ui.view">
+        <field name="name">product.product.normal.view.website</field>
+        <field name="model">product.product</field>
+        <field name="inherit_id" ref="product.product_normal_form_view"/>
+        <field name="arch" type="xml">
+            <field name="categ_id" position="before">
+                <label for="base_unit_count" groups="website_sale.group_show_uom_price"/>
+                <div name="base_unit_price" groups="website_sale.group_show_uom_price" class="d-flex flex-row">
+                    <field name="base_unit_count" style="width: 4rem;"/>
+                    <field name="base_unit_id" options="{'no_open': True}" placeholder="Specify unit" style="width: 10rem;"/>
+                    <div class="d-flex flex-row" invisible="base_unit_price == 0">
+                        (<field name="base_unit_price" class="oe_inline"/> / <field name="base_unit_name" class="oe_inline"/>)
+                    </div>
+                </div>
+            </field>
+            <field name="product_template_image_ids" position="attributes">
+                <attribute name="context">
+                    {
+                        'default_name': name,
+                        'default_product_variant_ids': [id],
+                        'default_attribute_value_ids': product_template_attribute_value_ids,
+                        'default_product_tmpl_id': product_tmpl_id,
+                    }
+                </attribute>
+            </field>
+        </field>
+    </record>
+
     <record id="product_product_view_form_easy_inherit_website_sale" model="ir.ui.view">
         <field name="name">product.product.view.form.easy.inherit.website_sale</field>
         <field name="model">product.product</field>
@@ -283,9 +287,6 @@
                     />
                 </group>
             </group>
-            <field name="image_1920" position="attributes">
-                <attribute name="readonly">1</attribute>
-            </field>
         </field>
     </record>
 
