@@ -2,35 +2,66 @@
 <templates xml:space="preserve">
 
 <t t-name="website_sale.SpecificationsOption">
-    <BuilderRow label.translate="Specifications">
+
+    <BuilderRow label.translate="Field">
+        <BuilderSelect dataAttributeAction="'pendingFieldId'" preview="false">
+            <BuilderSelectItem dataAttributeActionValue="''">
+                Select a field
+            </BuilderSelectItem>
+            <t t-foreach="state.fields" t-as="field" t-key="field.id">
+                <BuilderSelectItem dataAttributeActionValue="`${field.id}`">
+                    <t t-out="field.field_description"/>
+                </BuilderSelectItem>
+            </t>
+        </BuilderSelect>
+    </BuilderRow>
+
+    <BuilderRow label.translate="Category">
+        <BuilderSelect dataAttributeAction="'pendingCategoryId'" preview="false">
+            <BuilderSelectItem dataAttributeActionValue="''">
+                Others (no category)
+            </BuilderSelectItem>
+            <t t-foreach="state.categories" t-as="category" t-key="category.id">
+                <BuilderSelectItem dataAttributeActionValue="`${category.id}`">
+                    <t t-out="category.name"/>
+                </BuilderSelectItem>
+            </t>
+        </BuilderSelect>
+    </BuilderRow>
+
+    <BuilderRow>
         <BuilderButton
-            action="''"
+            action="'addSpecField'"
+            preview="false"
             type="'success'"
-            t-on-click="() => state.showField = true"
         >
-           + Field
+            + Add Field
         </BuilderButton>
     </BuilderRow>
-    <t t-if="state.showField">
-        <BuilderRow label.translate="Field" level="1">
-            <BuilderSelect action="''">
-                <t t-foreach="state.fields" t-as="field" t-key="field.id">
-                    <BuilderSelectItem>
-                        <t t-out="field.field_description"/>
-                    </BuilderSelectItem>
-                </t>
-            </BuilderSelect>
-        </BuilderRow>
-        <BuilderRow label.translate="Category" level="1">
-            <BuilderSelect>
-                <t t-foreach="state.categories" t-as="category" t-key="category.id">
-                    <BuilderSelectItem>
-                        <t t-out="category.name"/>
-                    </BuilderSelectItem>
-                </t>
-            </BuilderSelect>
-        </BuilderRow>
+
+    <t t-if="extraFields.length">
+        <t t-foreach="extraFields" t-as="ef" t-key="ef.id">
+            <BuilderRow label.translate="Added Fields" level="1">
+                <div class="d-flex align-items-center justify-content-between gap-2 p-1 border rounded">
+                    <span class="small flex-grow-1">
+                        <t t-out="ef.label"/>
+                        <t t-if="ef.category_id">
+                            <span class="text-muted ms-1">(<t t-out="ef.category_id[1]"/>)</span>
+                        </t>
+                    </span>
+                    <BuilderButton
+                        action="'removeSpecField'"
+                        actionValue="`${ef.id}`"
+                        preview="false"
+                        className="'btn-danger btn-sm py-0 px-1 flex-shrink-0'"
+                    >
+                        <i class="fa fa-trash"/>
+                    </BuilderButton>
+                </div>
+            </BuilderRow>
+        </t>
     </t>
+
 </t>
 
 </templates>

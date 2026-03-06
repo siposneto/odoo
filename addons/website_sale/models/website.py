@@ -155,12 +155,6 @@ class Website(models.Model):
     shop_default_sort = fields.Selection(
         selection='_get_product_sort_mapping', required=True, default='website_sequence asc')
 
-    shop_extra_field_ids = fields.One2many(
-        string="E-Commerce Extra Fields",
-        comodel_name='website.sale.extra.field',
-        inverse_name='website_id',
-    )
-
     product_page_container = fields.Selection(
         selection=[
             ('unset', "Unset"),

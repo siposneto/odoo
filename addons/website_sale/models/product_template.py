@@ -1145,3 +1145,18 @@ class ProductTemplate(models.Model):
         self.ensure_one()
 
         return bool(self.valid_product_template_attribute_line_ids)
+
+    def get_extra_spec_fields_by_category(self):
+        """Return a dict mapping category (or False) to extra fields for this product.
+
+        :return: dict {product.attribute.category | False: website.sale.extra.field recordset}
+        """
+        extra_fields = self.env['website.sale.extra.field'].search([
+            ('product_tmpl_id', '=', self.id),
+        ])
+        result = {}
+        for ef in extra_fields:
+            key = ef.category_id or False
+            result.setdefault(key, self.env['website.sale.extra.field'])
+            result[key] |= ef
+        return result
