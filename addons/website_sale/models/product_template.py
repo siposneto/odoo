@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from werkzeug import urls
 
-from odoo import _, api, fields, models
+from odoo import Command, _, api, fields, models
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import float_is_zero, is_html_empty
@@ -127,6 +127,7 @@ class ProductTemplate(models.Model):
         inverse_name='product_tmpl_id',
         copy=True,
     )
+    is_main_image_manually_set = fields.Boolean(default=False)
 
     base_unit_count = fields.Float(
         string="Base Unit Count",
@@ -266,6 +267,13 @@ class ProductTemplate(models.Model):
             and not ('media_iframe_video' in description_ecommerce or 'data-embedded' in description_ecommerce)  # don't remove "empty" video div
         ):
             vals['description_ecommerce'] = ''
+        if 'image_1920' in vals and not self.env.context.get('from_extra_image'):
+            self.is_main_image_manually_set = True
+            self.product_template_image_ids.create({
+                'name': self.name,
+                'image_1920': vals['image_1920'],
+                'product_tmpl_id': self.id,
+            })
         return super().write(vals)
 
     #=== BUSINESS METHODS ===#
@@ -1145,3 +1153,20 @@ class ProductTemplate(models.Model):
         self.ensure_one()
 
         return bool(self.valid_product_template_attribute_line_ids)
+
+    def get_attribute_values_for_image_assignment(self):
+        return [
+            {
+                'id': line.attribute_id.id,
+                'values': [
+                    {
+                        'id': ptav.id,
+                        'name': ptav.name,
+                    }
+                    for ptav in line.product_template_value_ids
+                    if ptav.ptav_active
+                ],
+            }
+            for line in self.attribute_line_ids
+            if line.attribute_id.create_variant != 'no_variant'
+        ]
