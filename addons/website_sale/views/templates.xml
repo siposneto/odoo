@@ -2218,7 +2218,7 @@
             <attribute
                 name="t-att-class"
                 remove="pt-3"
-                add="' o_wsale_cta_wrapper_boxed border rounded p-3'"
+                add="(' o_wsale_cta_wrapper_boxed border rounded p-3' if not combination_info['prevent_zero_price_sale'] else 'border-top pt-4')"
                 separator=" + "
             />
         </xpath>
@@ -2229,7 +2229,7 @@
             <attribute name="t-att-class" remove="flex-lg-grow-0" separator=" "/>
         </xpath>
         <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="inside">
-            <div class="d-flex gap-5 flex-grow-1 justify-content-between align-items-center order-first w-100 mb-3 pb-3 border-bottom">
+            <div t-attf-class="{{'d-none' if combination_info['prevent_zero_price_sale'] else 'd-flex'}} gap-5 flex-grow-1 justify-content-between align-items-center order-first w-100 mb-3 pb-3 border-bottom">
                 <span class="text-muted">Price</span>
                 <t t-call="website_sale.product_price"/>
             </div>
