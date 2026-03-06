@@ -138,3 +138,42 @@ class SaleOrder(models.Model):
             if order.sale_order_template_id.mail_template_id:
                 order._send_order_notification_mail(order.sale_order_template_id.mail_template_id)
         return res
+
+    def action_create_quotation_template(self):
+        self.ensure_one()
+
+        template_lines = []
+        for line in self.order_line:
+            line_vals = {
+                'name': line.name,
+                'display_type': line.display_type,
+            }
+            if not line.display_type:
+                line_vals.update({
+                    'product_id': line.product_id.id,
+                    'product_uom_qty': line.product_uom_qty,
+                })
+            template_lines.append(fields.Command.create(line_vals))
+
+        new_template = self.env['sale.order.template'].create({
+            'name': f'Template from {self.name}',
+            'note': self.note,
+            'company_id': self.company_id.id,
+            'journal_id': self.journal_id.id if self.journal_id else False,
+            'require_signature': self.require_signature,
+            'require_payment': self.require_payment,
+            'prepayment_percent': self.prepayment_percent,
+            'sale_order_template_line_ids': template_lines,
+        })
+
+        # Assign the newly created template to the current SO
+        self.sale_order_template_id = new_template.id
+
+        return {
+            'name': 'Quotation Template',
+            'type': 'ir.actions.act_window',
+            'res_model': 'sale.order.template',
+            'res_id': new_template.id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
