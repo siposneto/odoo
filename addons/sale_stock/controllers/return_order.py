@@ -32,9 +32,7 @@ class CustomerPortal(sale_portal.CustomerPortal):
 
         return_data = {
             'company_name': sale_order.company_id.name,
-            'warehouse_address': sale_order.warehouse_id.partner_id._display_address(
-                without_company=True,
-            ),
+            'warehouse_address': sale_order.warehouse_id.partner_id.address,
             'returnable_lines': [],
             'return_reasons': [{
                 'id': reason.id,

@@ -11,7 +11,7 @@
                 <t t-out="companyName"/>
             </b>
             <span class="text-muted">
-                <t t-out="warehouseAddress.replace('\n', ' ')"/>
+                <t t-out="warehouseAddress"/>
             </span>
         </div>
     </div>
