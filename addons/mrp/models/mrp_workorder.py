@@ -328,7 +328,7 @@ class MrpWorkorder(models.Model):
             if workorder.state in ('done', 'cancel'):
                 workorder.remaining_time = 0.0
             else:
-                workorder.remaining_time = workorder.duration_expected - workorder.duration
+                workorder.remaining_time = (workorder.duration_expected - workorder.duration) / 60
 
     def unlink(self):
         # Removes references to workorder to avoid Validation Error
