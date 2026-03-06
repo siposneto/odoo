@@ -29,8 +29,26 @@ class AuthorizeController(http.Controller):
         if not payment_utils.check_access_token(access_token, reference, partner_id):
             raise ValidationError(_("Received tampered payment request data."))
 
+<<<<<<< 91b1ba700129cadc96d0509c33bbe2b89d42b34d
         # Send the payment request to Authorize.Net.
+||||||| d62445650c23353cb6964b7ce54e2d44572e1576
+        # Make the payment request to Authorize.Net
+=======
+        # Retrieve the transaction
+>>>>>>> a2204fbad49575e820b023ad5d5550d11df27de1
         tx_sudo = request.env['payment.transaction'].sudo().search([('reference', '=', reference)])
+        if not tx_sudo:
+            raise ValidationError(_("Transaction not found."))
+
+        # Lock the transaction row to prevent concurrent updates (e.g., from cron jobs)
+        # This prevents sql concurrent updates, which stops ORM from automatically
+        # retrying the route and consuming the single-use OTS token a second time.
+        tx_sudo.env.cr.execute(
+            "SELECT 1 FROM payment_transaction WHERE id = %s FOR NO KEY UPDATE",
+            [tx_sudo.id]
+        )
+
+        # Make the payment request to Authorize.Net
         response_content = tx_sudo._authorize_create_transaction_request(opaque_data)
 
         # Handle the payment request response
