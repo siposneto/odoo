@@ -3437,7 +3437,13 @@ class MailThread(models.AbstractModel):
         :param bool send_after_commit: if force_send, tells to send emails after
           the transaction has been committed using a post-commit hook;
         """
-        partners_data = [r for r in recipients_data if r['notif'] == 'email']
+        partners_data_to_check = [r for r in recipients_data if r['notif'] == 'email']
+        partners_data = []
+        for r in partners_data_to_check:
+            if r.get('uid'):
+                user = self.env['res.users'].sudo().browse(r['uid'])
+                if user.active:
+                    partners_data.append(r)
         if not partners_data:
             return True
 
