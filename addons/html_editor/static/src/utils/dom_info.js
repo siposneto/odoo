@@ -574,7 +574,7 @@ export function isListItemElement(node) {
 export const listItemElementSelector = [...listItem].join(",");
 
 export function isListElement(node) {
-    return [...listContainers].includes(node.nodeName);
+    return listContainers.has(node?.nodeName);
 }
 
 export const listElementSelector = [...listContainers].join(",");

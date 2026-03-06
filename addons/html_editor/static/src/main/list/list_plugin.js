@@ -513,7 +513,8 @@ export class ListPlugin extends Plugin {
     mergeSimilarLists(element) {
         if (
             !element.matches("ul, ol, li.oe-nested") ||
-            (element.matches("li.oe-nested") && ![...element.childNodes].every(isListElement))
+            (element.matches("li.oe-nested") &&
+                !(element.hasChildNodes() && [...element.childNodes].every(isListElement)))
         ) {
             return;
         }
