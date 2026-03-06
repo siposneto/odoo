@@ -224,3 +224,21 @@ test("onchange update image fields", async () => {
         message: "the image should have the onchange src",
     });
 });
+
+test("ImageUrlField with width attribute is auto when Studio is set", async () => {
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: /* xml */ `
+            <form>
+                <field name="foo" widget="image_url" options="{'size': [0, 270]}" /> 
+            </form>
+        `,
+        // setting a size to an image in Studio adds an 'options' to the arch with size [0, X]
+        resId: 1,
+
+    });
+
+    expect(`.o_field_widget[name=foo] img`).toHaveStyle("width: auto; max-height: 270px;");
+
+});
