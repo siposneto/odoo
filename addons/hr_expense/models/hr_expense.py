@@ -1183,6 +1183,16 @@ class HrExpense(models.Model):
         if len(employee_expenses.company_id) > 1:
             raise UserError(_("You can't post simultaneously employee-paid expenses belonging to different companies"))
 
+        # For company-paid expenses with payment methods that require a bank account
+        # (e.g. SEPA Credit Transfer), the vendor must be set.
+        method_codes_needing_bank = self.env['account.payment']._get_method_codes_needing_bank_account()
+        for expense in company_expenses:
+            if expense.payment_method_line_id.code in method_codes_needing_bank and not expense.vendor_id:
+                raise UserError(_(
+                    "The vendor is required for expenses using the payment method '%s'.",
+                    expense.payment_method_line_id.name,
+                ))
+
         if company_expenses:
             company_expenses._create_company_paid_moves()
             # Post the company-paid expense through the payment, to post both at the same time

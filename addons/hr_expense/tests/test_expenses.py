@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from datetime import date
+from unittest.mock import patch
 
 from freezegun import freeze_time
 
@@ -1047,6 +1048,7 @@ class TestExpenses(TestExpenseCommon):
             'payment_method_line_id': sepa_ct_line.id,
             'total_amount_currency': 100.00,
             'currency_id': self.env.ref('base.EUR').id,
+            'vendor_id': self.partner_a.id,
         })
 
         expense.action_submit()
@@ -1095,3 +1097,27 @@ class TestExpenses(TestExpenseCommon):
 
         # Check that there is no fourth autobalancing line on the account move
         self.assertEqual(expense.account_move_id.line_ids.mapped('balance'), [86.96, 13.04, -100.0])
+
+    def test_expense_vendor_required_for_bank_method(self):
+        """Test that company-paid expenses with a payment method requiring a bank account (e.g. SEPA) cannot be posted without a vendor."""
+        expense = self.create_expenses({
+            'payment_mode': 'company_account',
+        })
+        expense.action_submit()
+        expense.action_approve()
+
+        # Simulate a SEPA-like payment method by patching _get_method_codes_needing_bank_account
+        # to include the expense's payment method code
+        payment_method_code = expense.payment_method_line_id.code
+        with patch.object(
+            self.registry['account.payment'],
+            '_get_method_codes_needing_bank_account',
+            return_value=[payment_method_code],
+        ):
+            with self.assertRaises(UserError, msg="Should not be able to post without a vendor when using a bank-account-requiring payment method"):
+                expense.action_post()
+
+            # Setting the vendor should allow posting
+            expense.vendor_id = self.env['res.partner'].create({'name': 'Test Vendor'})
+            expense.action_post()
+            self.assertEqual(expense.state, 'paid')
