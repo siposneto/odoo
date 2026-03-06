@@ -838,7 +838,12 @@
                                             name="td_product_name"
                                             t-att-class="padding_class"
                                         >
-                                            <span name="span_product_name" t-field="line.name"/>
+                                            <div class="d-flex flex-row align-items-center">
+                                                <img t-if="sale_order.company_id.sale_display_product_images and line.product_id.image_128"
+                                                    t-att-src="image_data_uri(line.product_id.image_128)"
+                                                    alt="Product" class="d-none d-lg-inline o_sale_portal_product_image"/>
+                                                <span name="span_product_name" t-field="line.name"/>
+                                            </div>
                                         </td>
                                         <td name="td_product_quantity" class="text-end">
                                             <div id="quote_qty">
