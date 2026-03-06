@@ -207,21 +207,22 @@ class ProductFeed(models.Model):
             )
 
         return {
-            product: {
-                'id': product.default_code or product.id,
-                'title': product.with_context(display_default_code=False).display_name,
-                'description': product.website_meta_description or product.description_sale,
-                'link': format_product_link(product.website_url),
-                **self._prepare_gmc_identifier(product),
-                **self._prepare_gmc_image_links(product, base_url),
-                **price_info,
-                **self._prepare_gmc_stock_info(product),
-                **self._prepare_gmc_additional_info(product),
+                product: {
+                    'id': product.default_code or product.id,
+                    'title': product.with_context(display_default_code=False).display_name,
+                    'description': product.website_meta_description or product.description_sale,
+                    'link': format_product_link(product.website_url),
+                    **self._prepare_gmc_identifier(product),
+                    **self._prepare_gmc_image_links(product, base_url),
+                    **price_info,
+                    **self._prepare_gmc_weight_info(product),
+                    **self._prepare_gmc_stock_info(product),
+                    **self._prepare_gmc_additional_info(product),
+                }
+                for product in products
+                if product._is_variant_possible()
+                and (price_info := self._prepare_gmc_price_info(product))
             }
-            for product in products
-            if product._is_variant_possible()
-            and (price_info := self._prepare_gmc_price_info(product))
-        }
 
     def _get_feed_product_domain(self):
         product_domain = self.website_id._get_basic_feed_product_domain()
@@ -358,6 +359,21 @@ class ProductFeed(models.Model):
                 price_info['unit_pricing_base_measure'] = f'{base_count}{base_unit}'
 
         return price_info
+
+    def _prepare_gmc_weight_info(self, product):
+        """Prepare weight-related information for Google Merchant Center.
+
+        :return: A dictionary containing:
+            - Weight + Weight UoM
+        :rtype: dict
+        """
+        if (not float_is_zero(
+                weight := float_round(product.weight, precision_digits=2), precision_digits=2
+            )
+            and (uom := product.weight_uom_name) in const.GMC_SUPPORTED_UOM):
+            return {'product_weight': f'{weight} {uom}'}
+
+        return {}
 
     def _prepare_gmc_stock_info(self, _product):
         """Intended to be overridden in stock."""
