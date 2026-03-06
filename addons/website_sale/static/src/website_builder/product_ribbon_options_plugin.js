@@ -15,7 +15,7 @@ export class ProductHeaderShopOption2 extends ProductsRibbonOption {
     static groups = ['website.group_website_designer'];
 }
 
-class ProductsRibbonOptionPlugin extends Plugin {
+export class ProductsRibbonOptionPlugin extends Plugin {
     static id = 'productsRibbonOptionPlugin';
     static dependencies = ['history'];
     static shared = [
@@ -79,11 +79,15 @@ class ProductsRibbonOptionPlugin extends Plugin {
     async _setRibbon(editingElement, ribbon, save = true) {
         const ribbonId = ribbon.id;
         const editableBody = editingElement.ownerDocument.body;
-        editingElement.dataset.ribbonId = ribbonId;
+        if (editingElement.dataset.ribbonId === editingElement.dataset.templateRibbonId) {
+            editingElement.dataset.ribbonId = ribbonId;
+        }
+
+        editingElement.dataset.templateRibbonId = ribbonId;
 
         // Update all ribbons with this ID
         const ribbons = editableBody.ownerDocument.querySelectorAll(
-            `[data-ribbon-id="${ribbonId}"]`,
+            `[data-template-ribbon-id="${ribbonId}"]`,
         );
 
         for (const ribbonElement of ribbons) {
@@ -275,7 +279,7 @@ class ProductsRibbonOptionPlugin extends Plugin {
     }
 }
 
-class SetRibbonAction extends BuilderAction {
+export class SetRibbonAction extends BuilderAction {
     static id = 'setRibbon';
     static dependencies = ['productsRibbonOptionPlugin'];
     setup(){
@@ -283,7 +287,7 @@ class SetRibbonAction extends BuilderAction {
     }
     isApplied({ editingElement, value }) {
         const ribbonId = parseInt(
-            editingElement.querySelector('.o_ribbons')?.dataset.ribbonId,
+            editingElement.querySelector('.o_ribbons')?.dataset.templateRibbonId,
         );
         const match = !ribbonId || !this.ribbonOptions.getRibbonsObject().hasOwnProperty(ribbonId)
             ? ''
@@ -318,7 +322,7 @@ class SetRibbonAction extends BuilderAction {
         );
     }
 }
-class CreateRibbonAction extends BuilderAction {
+export class CreateRibbonAction extends BuilderAction {
     static id = 'createRibbon';
     static dependencies = ['productsRibbonOptionPlugin']
     setup(){
@@ -349,7 +353,7 @@ class CreateRibbonAction extends BuilderAction {
         return this.ribbonOptions._setRibbon(editingElement.querySelector('.o_ribbons'), ribbon);
     }
 }
-class ModifyRibbonAction extends BuilderAction {
+export class ModifyRibbonAction extends BuilderAction {
     static id = 'modifyRibbon';
     static dependencies = ['productsRibbonOptionPlugin', 'history'];
     setup() {
