@@ -59,17 +59,20 @@ class AccountEdiUBL(models.AbstractModel):
     # BASE LINES HELPERS
     # -------------------------------------------------------------------------
 
-    def _ubl_is_recycling_contribution_tax(self, tax_data):
-        """ Indicate if the 'tax_data' passed as parameter is a recycling contribution tax.
+    def _ubl_is_allowance_charge_tax(self, tax_data):
+        """ Indicate if the 'tax_data' passed as parameter is an allowance/charge tax.
 
         :param tax_data:    One of the tax data in base_line['tax_details']['taxes_data'].
-        :return:            True if tax_data['tax'] is a recycling contribution tax, False otherwise.
+        :return:            True if tax_data['tax'] is an allowance/charge tax, False otherwise.
         """
         if not tax_data:
-            return False
+            return
 
         tax = tax_data['tax']
-        return tax.amount_type == 'fixed' and tax.include_base_amount
+        return (
+            tax.ubl_cii_type == 'allowance_charge'
+            and (tax.amount_type != 'fixed' or tax.include_base_amount)
+        )
 
     def _ubl_is_excise_tax(self, tax_data):
         """ Indicate if the 'tax_data' passed as parameter is an excise tax.
@@ -124,7 +127,7 @@ class AccountEdiUBL(models.AbstractModel):
         supplier = vals['supplier']
         if tax_data and (
             tax_data['tax'].amount_type != 'percent'
-            or self._ubl_is_recycling_contribution_tax(tax_data)
+            or self._ubl_is_allowance_charge_tax(tax_data)
             or self._ubl_is_excise_tax(tax_data)
         ):
             return
@@ -771,7 +774,7 @@ class AccountEdiUBL(models.AbstractModel):
 
         allowance_charges_nodes = line_node['cac:AllowanceCharge']
         for tax_data in base_line['tax_details']['taxes_data']:
-            if not self._ubl_is_recycling_contribution_tax(tax_data):
+            if not self._ubl_is_allowance_charge_tax(tax_data):
                 continue
 
             allowance_charges_nodes.append(self._ubl_get_line_allowance_charge_recycling_contribution_node(vals, {
