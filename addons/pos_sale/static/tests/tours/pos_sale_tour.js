@@ -650,6 +650,7 @@ registry.category("web_tour.tours").add("test_ecommerce_unpaid_order_is_shown_in
             PosSale.checkOrdersListNotEmpty(),
         ].flat(),
 });
+<<<<<<< e43f6040a6aa9e8f8c10d720a760f9c92606eab5
 
 registry.category("web_tour.tours").add("test_settle_groupable_lot_total_amount", {
     steps: () =>
@@ -660,3 +661,21 @@ registry.category("web_tour.tours").add("test_settle_groupable_lot_total_amount"
             Order.hasTotal("12.00"),
         ].flat(),
 });
+||||||| 71d176d462b9db743788e4889974931ae9afc94d
+=======
+
+registry.category("web_tour.tours").add("test_settle_changed_price_with_lots", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            PosSale.settleNthOrder(1),
+            ProductScreen.totalAmountIs("180.00"),
+            Order.doesNotHaveLine({
+                productName: "Settle Lots",
+                quantity: "1.0",
+                price: "100",
+            }),
+        ].flat(),
+});
+>>>>>>> 891c2ea1d0609aa8d2226601bfe275d9fd763527
