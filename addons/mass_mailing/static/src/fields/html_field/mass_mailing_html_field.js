@@ -368,6 +368,7 @@ export class MassMailingHtmlField extends HtmlField {
         ) {
             if ((await this.ensureIframeLoaded()) && this.editor && !this.editor.isDestroyed) {
                 this.isDirty = true;
+                this.dirtyId++;
                 this.lastValue = undefined;
             } else {
                 return;
@@ -385,7 +386,7 @@ export class MassMailingHtmlField extends HtmlField {
      * the style of the inlineField.
      * @override
      */
-    async updateValue(value) {
+    async updateValue(value, { valueId } = { valueId: this.dirtyId }) {
         const record = this.props.record;
         // Ensure the edited value is updated immediately to avoid data loss,
         // and reset the inline field (need async computation) to avoid
@@ -397,9 +398,12 @@ export class MassMailingHtmlField extends HtmlField {
                 [this.props.name]: value,
                 [this.props.inlineField]: "",
             })
-            .then(() => {
-                record.model.bus.trigger("FIELD_IS_DIRTY", false);
-            });
+            .then(
+                () => {
+                    record.model.bus.trigger("FIELD_IS_DIRTY", this.dirtyId !== valueId);
+                },
+                () => {}
+            );
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
         const valueFragment = parseHTML(document, value);
         let inlineValue;
@@ -417,10 +421,14 @@ export class MassMailingHtmlField extends HtmlField {
         if (record.resId !== this.props.record?.resId || inlineValue === null) {
             return;
         }
-        this.isDirty = false;
-        await record
-            .update({ [this.props.inlineField]: inlineValue })
-            .catch(() => (this.isDirty = true));
+        await record.update({ [this.props.inlineField]: inlineValue }).then(
+            () => {
+                if (this.dirtyId === valueId) {
+                    this.isDirty = false;
+                }
+            },
+            () => {}
+        );
         record.model.bus.trigger("FIELD_IS_DIRTY", this.isDirty);
     }
     /**
