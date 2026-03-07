@@ -22,6 +22,7 @@ class StockMove(models.Model):
         distinct_fields.append('sale_line_id')
         return distinct_fields
 
+<<<<<<< 11886ad17ffb7e3b6acf86c69731b6a3b9a47606
     @api.depends('sale_line_id', 'sale_line_id.product_uom_id')
     def _compute_packaging_uom_id(self):
         super()._compute_packaging_uom_id()
@@ -29,6 +30,15 @@ class StockMove(models.Model):
             if move.sale_line_id:
                 move.packaging_uom_id = move.sale_line_id.product_uom_id
 
+||||||| 88f19fb01c668a2808f782326f11e5bf879380c9
+=======
+    def _prepare_procurement_values(self):
+        res = super()._prepare_procurement_values()
+        if self.sale_line_id.analytic_distribution:
+            res['analytic_distribution'] = self.sale_line_id.analytic_distribution
+        return res
+
+>>>>>>> b3999d50f38e56ec6117eedecca877d7d64709b3
     def _get_related_invoices(self):
         """ Overridden from stock_account to return the customer invoices
         related to this stock move.
