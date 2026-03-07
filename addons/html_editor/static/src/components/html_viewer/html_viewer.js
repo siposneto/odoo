@@ -140,7 +140,6 @@ export class HtmlViewer extends Component {
     }
 
     processReadonlyContent(container) {
-        this.retargetLinks(container);
         this.applyAccessibilityAttributes(container);
         this.addDomListener(container, "copy", this.onCopy);
     }
@@ -168,20 +167,6 @@ export class HtmlViewer extends Component {
         for (const el of container.querySelectorAll("[data-oe-aria-label]")) {
             el.setAttribute("aria-label", el.dataset.oeAriaLabel);
         }
-    }
-
-    /**
-     * Ensure all links are opened in a new tab.
-     */
-    retargetLinks(container) {
-        for (const link of container.querySelectorAll("a")) {
-            this.retargetLink(link);
-        }
-    }
-
-    retargetLink(link) {
-        link.setAttribute("target", "_blank");
-        link.setAttribute("rel", "noreferrer");
     }
 
     updateIframeContent(content) {
