@@ -71,7 +71,7 @@ export class VDomPlugin extends Plugin {
                     // Allow other plugins to process the template node
                     // (e.g. add inline style)
                     // TODO EGGMAIL: evaluate if the style should be applied
-                    // now or later                    
+                    // now or later
                     this.trigger("template_node_created_handlers", {
                         nodeInfo: receiver,
                         templateNode,
@@ -155,12 +155,13 @@ export class VDomPlugin extends Plugin {
             // has no position in the current rendering.
             return;
         }
+        if (nodeInfo.strategy.discardSubTree) {
+            renderNode.remove();
+            return;
+        }
         const renderFragment = this.cloneReferenceFragment(nodeInfo, options);
         renderNode.replaceWith(renderFragment);
         for (const descendant of this.processChildNodes(nodeInfo.referenceNode)) {
-            // TODO EGGMAIL: rendering is currently based on `referenceNode`
-            // it should be changed to use the "pattern model" -> create a
-            // tree of "patterns" and render their fragments
             const descendantInfo = this.getNodeInfo(descendant);
             this.renderReferenceFragment(descendantInfo, options);
         }
@@ -178,23 +179,6 @@ export class VDomPlugin extends Plugin {
         template.content.appendChild(renderNode);
         this.renderReferenceFragment(referenceInfo, options);
         this.vNodeToRenderNode = undefined;
-    }
-
-    /**
-     The `<style id="design-element">` should not be sent by email, as all
-     relevant style is inlined, and the variables it contains are not used
-     in the final rendering. Its fragment is therefore emptied.
-     */
-    // TODO EGGMAIL NOW: will disappear automatically with strategies, since the
-    // strategy for a node which has no layout is to be ignored, at that point
-    // this function will be obsolete
-    emptyDesignElementFragment({ nodeInfo, templateNode }) {
-        if (
-            templateNode.nodeType === Node.ELEMENT_NODE &&
-            templateNode.matches("#design-element")
-        ) {
-            nodeInfo.fragment.replaceChildren();
-        }
     }
 }
 

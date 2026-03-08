@@ -112,6 +112,7 @@ export class ResponsivePlugin extends Plugin {
         // review current rendering loop and how it applies fragments
         const rejectedNodes = new WeakSet();
         const treeWalker = this.createReferenceTreeWalker((node) => {
+            this;
             if (rejectedNodes.has(node)) {
                 // TODO EGGMAIL: evaluate if we should apply the Reject strategy
                 // on rejectedNodes instead of rejecting them here?
@@ -141,7 +142,7 @@ export class ResponsivePlugin extends Plugin {
                 }
             }
             console.log(strategy);
-            if (strategy.rejectSubTree) {
+            if (strategy.discardSubTree) {
                 this.processChildNodes(node, (child) => {
                     rejectedNodes.add(child);
                 });
@@ -228,14 +229,8 @@ export class ResponsivePlugin extends Plugin {
         return Array.from(bands).sort((band1, band2) => band1.top - band2.top);
     }
 
-    computeLayoutBlock(node, bands) {
-        const layoutBlock = new LayoutBlock(
-            node,
-            bands,
-            this.getBoundingClientRect(
-                node.nodeType === Node.ELEMENT_NODE ? node : this.getNodeClusterRange(node)
-            )
-        );
+    computeLayoutBlock(element, bands) {
+        const layoutBlock = new LayoutBlock(element, bands, this.getBoundingClientRect(element));
         const firstBand = layoutBlock.bands.at(0);
         const lastBand = layoutBlock.bands.at(-1);
         const rect = layoutBlock.rect;
@@ -263,14 +258,14 @@ export class ResponsivePlugin extends Plugin {
         const elementToBlocks = this.getLayoutToBlocks();
         const filter = this.getLayoutFilter();
         const treeWalker = this.createReferenceTreeWalker(filter);
-        let el = treeWalker.root;
-        filter(el);
+        let element = treeWalker.root;
+        filter(element);
         do {
-            const layoutClusters = this.getLayoutToClusters().get(el);
+            const layoutClusters = this.getLayoutToClusters().get(element);
             const bands = this.computeLayoutBands(layoutClusters);
-            const layoutBlock = this.computeLayoutBlock(el, bands);
-            elementToBlocks.set(el, layoutBlock);
-        } while ((el = treeWalker.nextNode()));
+            const layoutBlock = this.computeLayoutBlock(element, bands);
+            elementToBlocks.set(element, layoutBlock);
+        } while ((element = treeWalker.nextNode()));
     }
 
     onUpdateLayoutDimensions(layoutDimensions) {

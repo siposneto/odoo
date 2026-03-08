@@ -11,7 +11,7 @@ export class LayoutStrategy {
         return this.nodeInfo.fragment;
     }
 
-    get rejectSubTree() {
+    get discardSubTree() {
         return false;
     }
 }

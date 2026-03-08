@@ -227,10 +227,7 @@ export class LayoutSnapshotCachePlugin extends Plugin {
      */
     getBoundingClientRect(cluster) {
         const realmNode = cluster.commonAncestorContainer || cluster;
-        if (
-            cluster instanceof realmNode.ownerDocument.defaultView.Node &&
-            cluster.nodeType !== Node.ELEMENT_NODE
-        ) {
+        if (cluster.nodeType && cluster.nodeType !== Node.ELEMENT_NODE) {
             cluster = this.getNodeClusterRange(cluster);
         }
         if (this.config.referenceDocument.contains(realmNode)) {
