@@ -11,49 +11,7 @@ import {
     getContainerPadding,
 } from "./responsive_utils";
 import { LayoutStrategy } from "../layout_strategies/default_strategy";
-
-const BLOCK_TAG_NAMES = [
-    "ADDRESS",
-    "ARTICLE",
-    "ASIDE",
-    "BLOCKQUOTE",
-    "DETAILS",
-    "DIALOG",
-    "DD",
-    "DIV",
-    "DL",
-    "DT",
-    "FIELDSET",
-    "FIGCAPTION",
-    "FIGURE",
-    "FOOTER",
-    "FORM",
-    "H1",
-    "H2",
-    "H3",
-    "H4",
-    "H5",
-    "H6",
-    "HEADER",
-    "HGROUP",
-    "HR",
-    "LI",
-    "MAIN",
-    "NAV",
-    "OL",
-    "P",
-    "PRE",
-    "SECTION",
-    "TABLE",
-    "UL",
-    "SELECT",
-    "OPTION",
-    "TR",
-    "TD",
-    "TBODY",
-    "THEAD",
-    "TH",
-];
+import { blockTagNames } from "@html_editor/utils/blocks";
 
 export class ResponsivePlugin extends Plugin {
     static id = "ResponsivePlugin";
@@ -129,7 +87,7 @@ export class ResponsivePlugin extends Plugin {
         if (display && display !== "none") {
             return !display.includes("inline") && display !== "contents";
         }
-        return BLOCK_TAG_NAMES.includes(node.nodeName);
+        return blockTagNames.includes(node.nodeName);
     }
 
     // Algorithm to organize blocks between each other in a email sensible way.
