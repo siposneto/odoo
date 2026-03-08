@@ -50,7 +50,11 @@ export class MassMailingHtmlField extends HtmlField {
         });
         super.setup();
         this.converter = useEmailHtmlConverter({
-            bundles: ["mass_mailing.assets_iframe_style"],
+            // TODO EGGMAIL: evaluate email_html_conversion bundle after refactoring
+            bundles: [
+                "mass_mailing.assets_iframe_style",
+                "mass_mailing.assets_email_html_conversion",
+            ],
         });
         this.themeService = useService("mass_mailing.themes");
         this.ui = useService("ui");
@@ -128,6 +132,10 @@ export class MassMailingHtmlField extends HtmlField {
         this.iframeLoaded = new Deferred();
     }
 
+    /**
+     * Ensure the currently used iframe finished loading.
+     * @returns {Promise<Boolean>}
+     */
     async ensureIframeLoaded() {
         const iframeLoaded = this.iframeLoaded;
         // iframeInfo is deprecated
@@ -225,7 +233,7 @@ export class MassMailingHtmlField extends HtmlField {
         } else if (this.withBuilder) {
             return this.getBuilderConfig();
         } else {
-            return this.getSimpleEditorConfig();
+            return this.getBasicEditorConfig();
         }
     }
 
@@ -250,12 +258,11 @@ export class MassMailingHtmlField extends HtmlField {
             allowChecklist: false,
             record: this.props.record,
             mobileBreakpoint: "md",
-            defaultImageMimetype: "image/png",
             onEditorReady: () => this.commitChanges(),
         };
     }
 
-    getSimpleEditorConfig() {
+    getBasicEditorConfig() {
         const config = super.getConfig();
         const codeViewCommand = [config.resources?.user_commands]
             .filter(Boolean)
@@ -270,7 +277,8 @@ export class MassMailingHtmlField extends HtmlField {
             Plugins: [
                 ...MAIN_EDITOR_PLUGINS,
                 ...DYNAMIC_PLACEHOLDER_PLUGINS,
-                ...registry.category("basic-editor-plugins").getAll(),
+                ...registry.category("mail-core-plugins").getAll(),
+                ...registry.category("mass_mailing-basic-editor-plugins").getAll(),
                 PowerButtonsPlugin,
             ].filter((P) => !["banner", "prompt"].includes(P.id)),
         };
@@ -282,7 +290,7 @@ export class MassMailingHtmlField extends HtmlField {
                 this.mutex.exec(() =>
                     // The inlineField can not be updated to its final value at
                     // this point since the editor is needed to process the
-                    // theme template. (i.e. applying the default style).
+                    // theme template (i.e. to insert the Design Tab style).
                     // It will be updated onEditorReady since it has become empty.
                     this.props.record
                         .update({
@@ -355,6 +363,16 @@ export class MassMailingHtmlField extends HtmlField {
     }
 
     /**
+     * Ensure that every SVG and WEBP images are converted to PNG, and create
+     * an attachment for every b64 encoded image, to ensure every image src
+     * is not a data url.
+     * @override
+     */
+    savePendingImages(content) {
+        return this.editor.shared["mail.ImageFormatPlugin"].sanitizeImages(content);
+    }
+
+    /**
      * Ensure that the inlineField has its first value set (in case a template
      * was just applied or if the field value was set manually without using
      * this widget.
@@ -368,6 +386,7 @@ export class MassMailingHtmlField extends HtmlField {
         ) {
             if ((await this.ensureIframeLoaded()) && this.editor && !this.editor.isDestroyed) {
                 this.isDirty = true;
+                this.dirtyId++;
                 this.lastValue = undefined;
             } else {
                 return;
@@ -385,7 +404,7 @@ export class MassMailingHtmlField extends HtmlField {
      * the style of the inlineField.
      * @override
      */
-    async updateValue(value) {
+    async updateValue(value, { valueId } = { valueId: this.dirtyId }) {
         const record = this.props.record;
         // Ensure the edited value is updated immediately to avoid data loss,
         // and reset the inline field (need async computation) to avoid
@@ -397,9 +416,12 @@ export class MassMailingHtmlField extends HtmlField {
                 [this.props.name]: value,
                 [this.props.inlineField]: "",
             })
-            .then(() => {
-                record.model.bus.trigger("FIELD_IS_DIRTY", false);
-            });
+            .then(
+                () => {
+                    record.model.bus.trigger("FIELD_IS_DIRTY", this.dirtyId !== valueId);
+                },
+                () => {}
+            );
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
         const valueFragment = parseHTML(document, value);
         let inlineValue;
@@ -417,10 +439,14 @@ export class MassMailingHtmlField extends HtmlField {
         if (record.resId !== this.props.record?.resId || inlineValue === null) {
             return;
         }
-        this.isDirty = false;
-        await record
-            .update({ [this.props.inlineField]: inlineValue })
-            .catch(() => (this.isDirty = true));
+        await record.update({ [this.props.inlineField]: inlineValue }).then(
+            () => {
+                if (this.dirtyId === valueId) {
+                    this.isDirty = false;
+                }
+            },
+            () => {}
+        );
         record.model.bus.trigger("FIELD_IS_DIRTY", this.isDirty);
     }
     /**

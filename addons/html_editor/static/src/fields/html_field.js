@@ -86,6 +86,7 @@ export class HtmlField extends Component {
         this.ormService = useService("orm");
 
         this.isDirty = false;
+        this.dirtyId = 0;
         this.state = useState({
             key: 0,
             showCodeView: false,
@@ -159,21 +160,30 @@ export class HtmlField extends Component {
         stripVersion(element);
     }
 
-    async updateValue(value) {
+    async updateValue(value, { valueId } = { valueId: this.dirtyId }) {
         this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
-        this.isDirty = false;
-        await this.props.record.update({ [this.props.name]: value }).catch(() => {
-            this.isDirty = true;
-        });
+        await this.props.record.update({ [this.props.name]: value }).then(
+            () => {
+                if (this.dirtyId === valueId) {
+                    this.isDirty = false;
+                }
+            },
+            () => {}
+        );
         this.props.record.model.bus.trigger("FIELD_IS_DIRTY", this.isDirty);
     }
 
+    savePendingImages(content) {
+        return this.editor.shared.imageSave?.savePendingImages(content);
+    }
+
     async getEditorContent() {
-        const content = this.editor.getElContent();
-        const oldSrcToNewSrcMap = await this.editor.shared.imageSave?.savePendingImages(content);
-        // Update the actual editable if still in the DOM.
-        if (this.editor.editable && oldSrcToNewSrcMap) {
-            this.editor.editable
+        const editor = this.editor;
+        const content = editor.getElContent();
+        const oldSrcToNewSrcMap = await this.savePendingImages(content);
+        // Update the actual editable if the editor was not destroyed
+        if (!editor.isDestroyed && oldSrcToNewSrcMap) {
+            editor.editable
                 .querySelectorAll(".o_b64_image_to_save, .o_modified_image_to_save")
                 .forEach((unsavedImage) => {
                     const oldSrc = unsavedImage.getAttribute("src");
@@ -201,12 +211,13 @@ export class HtmlField extends Component {
             if (urgent) {
                 await this.updateValue(this.editor.getContent());
             }
+            const valueId = this.dirtyId;
             const el = await this.getEditorContent();
             const content = el.innerHTML;
             this.clearElementToCompare(el);
             const comparisonValue = el.innerHTML;
             if (!urgent || (urgent && this.lastValue !== comparisonValue)) {
-                await this.updateValue(content);
+                await this.updateValue(content, { valueId });
             }
         }
     }
@@ -225,6 +236,9 @@ export class HtmlField extends Component {
 
     onChange() {
         this.isDirty = true;
+        // Keep track of every change individually to avoid resetting dirtiness
+        // after committing a change if another change occurred in the meantime.
+        this.dirtyId++;
         // Ensure that FormController.beforeLeave is able to save record
         // changes.
         this.props.record.setDirty();

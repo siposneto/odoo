@@ -11,6 +11,13 @@ class DataAttributeChangeAction extends DataAttributeAction {
         super.apply(context);
         this.config.onChange?.(context);
     }
+    isApplied({ editingElement, params: { mainParam: attributeName } = {}, value }) {
+        if (value) {
+            return Boolean(editingElement.dataset[attributeName]) === Boolean(value);
+        } else {
+            return super.isApplied(...arguments);
+        }
+    }
 }
 
 class SnippetVisibilityPlugin extends Plugin {
@@ -49,4 +56,4 @@ class SnippetVisibilityPlugin extends Plugin {
     }
 }
 
-registry.category("mass_mailing-plugins").add(SnippetVisibilityPlugin.id, SnippetVisibilityPlugin);
+registry.category("mass_mailing-builder-plugins").add(SnippetVisibilityPlugin.id, SnippetVisibilityPlugin);
