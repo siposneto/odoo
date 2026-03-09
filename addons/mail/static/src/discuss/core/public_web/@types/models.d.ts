@@ -11,6 +11,7 @@ declare module "models" {
         createSubChannel: (param0: { initialMessage: Message, name: string }) => Promise<void>;
         discussAppCategory: DiscussAppCategory;
         hasSubChannelFeature: Readonly<boolean>;
+        inChathubOnNewMessage: Readonly<boolean>;
         isDisplayInSidebar: boolean;
         isLocallyPinned: boolean;
         lastSubChannelLoaded: DiscussChannel;
@@ -23,7 +24,6 @@ declare module "models" {
     export interface Store {
         channels: ReturnType<Store['makeCachedFetchData']>;
         fetchSsearchConversationsSequential: () => Promise<any>;
-        has_unpinned_channels: boolean;
         searchConversations: (searchValue: string) => Promise<void>;
     }
 }
