@@ -52,11 +52,10 @@ class WebsiteForm(form.WebsiteForm):
             data['record']['email_from'] = values['email_from']
             if partner:
                 data['record']['partner_id'] = partner.id
-                custom = [
-                    ('partner_name', data['record'].pop('partner_name', False)),
-                    ('partner_phone', data['record'].pop('partner_phone', False)),
-                    ('partner_company_name', data['record'].pop('partner_company_name', False)),
-                ]
+                custom = []
+                data['record'].get('partner_name') and custom.append(('partner_name', data['record'].pop('partner_name')))
+                data['record'].get('partner_phone') and custom.append(('partner_phone', data['record'].pop('partner_phone')))
+                data['record'].get('partner_company_name') and custom.append(('partner_company_name', data['record'].pop('partner_company_name')))
                 data['custom'] += "\n" + "\n".join(["%s : %s" % c for c in custom])
             else:
                 data['record']['email_cc'] = values['email_from']
