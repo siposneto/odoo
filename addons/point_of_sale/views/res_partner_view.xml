@@ -39,7 +39,7 @@
                                     <field options="{'line_breaks': False}" widget="text" class="text-break d-block" name="name" default_focus="1" placeholder="Name (company or person)" required="type == 'contact'"/>
                                 </h1>
                                 <div class="o_input_box">
-                                    <i class="o_input_box_overlay_start fa fa-building" title="Company"/>
+                                    <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-building" title="Company"/>
                                     <field name="parent_id"
                                         widget="res_partner_many2one"
                                         placeholder="Company Employer"
@@ -47,11 +47,11 @@
                                         context="{'default_user_id': user_id}"/>
                                 </div>
                                 <div class="o_input_box">
-                                    <i class="o_input_box_overlay_start fa fa-envelope" title="Email"/>
+                                    <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-envelope" title="Email"/>
                                     <field name="email" widget="email" required="user_ids" placeholder="Email"/>
                                 </div>
                                 <div class="o_input_box">
-                                    <i class="o_input_box_overlay_start fa fa-phone" title="Phone"/>
+                                    <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-phone" title="Phone"/>
                                     <field name="phone" widget="phone" placeholder="Phone"/>
                                 </div>
                             </div>

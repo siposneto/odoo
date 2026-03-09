@@ -132,19 +132,19 @@
                                     <field name="name" placeholder="Employee's Name (e.g. John Doe, ...)" required="True"/>
                                 </h1>
                                 <div class="o_input_box">
-                                    <i class="fa fa-envelope o_input_box_overlay_start" title="Work Email"/>
+                                    <i class="d-none d-md-inline-flex fa fa-envelope o_input_box_overlay_start" title="Work Email"/>
                                     <field name="work_email" widget="email" placeholder="e.g. johndoe@example.com" string="Work Email"/>
                                 </div>
                                 <div class="o_input_box">
-                                    <i class="fa fa-phone o_input_box_overlay_start" title="Work Phone"/>
+                                    <i class="d-none d-md-inline-flex fa fa-phone o_input_box_overlay_start" title="Work Phone"/>
                                     <field name="work_phone" widget="phone" placeholder="Work Phone" string="Work Phone"/>
                                 </div>
                                 <div class="o_input_box">
-                                    <i class="fa fa-mobile o_input_box_overlay_start" title="Work Mobile"/>
+                                    <i class="d-none d-md-inline-flex fa fa-mobile o_input_box_overlay_start" title="Work Mobile"/>
                                     <field name="mobile_phone" widget="phone" placeholder="Work Mobile" string="Work Mobile"/>
                                 </div>
                                 <div class="o_input_box">
-                                    <i class="fa fa-tags o_input_box_overlay_start" title="Tags"/>
+                                    <i class="d-none d-md-inline-flex fa fa-tags o_input_box_overlay_start" title="Tags"/>
                                     <field name="category_ids" widget="many2many_tags"
                                         options="{'color_field': 'color', 'no_create_edit': True}"
                                         placeholder="e.g. Founder, Motorized, Building B, ..." groups="hr.group_hr_user"/>

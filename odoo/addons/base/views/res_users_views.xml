@@ -71,16 +71,16 @@
                                     </h1>
                                     <div class="o_input_box">
                                         <field name="email" invisible="1"/> <!-- needed to update partner's email from on_change_login() -->
-                                        <i class="o_input_box_overlay_start fa fa-envelope" title="Email"/>
+                                        <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-envelope" title="Email"/>
                                         <field name="email_domain_placeholder" invisible="1" /> <!-- needed to compute the placeholder whenever the dialog opens -->
                                         <field name="login" options="{'placeholder_field': 'email_domain_placeholder'}"/>
                                     </div>
                                     <div class="o_input_box">
-                                        <i class="o_input_box_overlay_start fa fa-phone" title="Phone"/>
+                                        <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-phone" title="Phone"/>
                                         <field name="phone" widget="phone" placeholder="Phone"/>
                                     </div>
                                     <div class="o_input_box" groups="base.group_multi_company">
-                                        <i class="o_input_box_overlay_start fa fa-building" title="Company"/>
+                                        <i class="o_input_box_overlay_start d-none d-md-inline-flex fa fa-building" title="Company"/>
                                         <field name="company_id" context="{'user_preference': 0}" placeholder="Company"/>
                                     </div>
                                 </div>
@@ -136,16 +136,16 @@
                                     <field name="name" placeholder="e.g. John Doe" required="1"/>
                                 </h1>
                                 <div name="login" class="o_input_box">
-                                    <i class="fa fa-envelope o_input_box_overlay_start" title="Login / Email" invisible="login != email"/>
+                                    <i class="d-none d-md-inline-flex fa fa-envelope o_input_box_overlay_start" title="Login / Email" invisible="login != email"/>
                                     <i class="fa fa-key o_input_box_overlay_start" title="Login" invisible="login == email"/>
                                     <field name="login" placeholder="Login"/>
                                 </div>
                                 <div name="email" class="o_input_box" invisible="login == email">
-                                    <i class="fa fa-envelope o_input_box_overlay_start" title="Email"/>
+                                    <i class="d-none d-md-inline-flex fa fa-envelope o_input_box_overlay_start" title="Email"/>
                                     <field name="email" placeholder="Email"/>
                                 </div>
                                 <div name="phone" class="o_input_box">
-                                    <i class="fa fa-phone o_input_box_overlay_start" title="Phone"/>
+                                    <i class="d-none d-md-inline-flex fa fa-phone o_input_box_overlay_start" title="Phone"/>
                                     <field name="phone" placeholder="Phone"/>
                                 </div>
                             </div>
@@ -420,11 +420,11 @@
                                     <field name="name"/>
                                 </h1>
                                 <div name="email" class="o_input_box">
-                                    <i class="fa fa-fw fa-envelope o_input_box_overlay_start" title="Email"/>
+                                    <i class="d-none d-md-inline-flex fa fa-fw fa-envelope o_input_box_overlay_start" title="Email"/>
                                     <field name="email" placeholder="Email"/>
                                 </div>
                                 <div name="phone" class="o_input_box">
-                                    <i class="fa fa-fw fa-phone o_input_box_overlay_start" title="Phone"/>
+                                    <i class="d-none d-md-inline-flex fa fa-fw fa-phone o_input_box_overlay_start" title="Phone"/>
                                     <field name="phone" placeholder="Phone"/>
                                 </div>
                             </div>
