@@ -92,3 +92,13 @@ $o-we-color-success: #00ff9e !default;
         color: $o-we-color-success;
     }
 }
+
+.o_bottom_sheet_body .o_font_color_selector {
+    width: unset;
+    box-shadow: unset;
+
+    .o_color_picker_button {
+        width: 40px;
+        height: 40px;
+    }
+}

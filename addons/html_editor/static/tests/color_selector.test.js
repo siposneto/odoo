@@ -13,6 +13,7 @@ import {
     setInputRange,
     test,
     waitFor,
+    waitForNone,
     waitUntil,
 } from "@odoo/hoot";
 import { contains } from "@web/../tests/web_test_helpers";
@@ -242,7 +243,7 @@ test("select hex color and apply it", async () => {
 
     await click(".odoo-editor-editable");
     await animationFrame();
-    expect(".o_font_color_selector").toHaveCount(0);
+    await waitForNone(".o_font_color_selector");
     expect(getContent(el)).toBe(`<p><font style="color: rgb(1, 126, 132);">[test]</font></p>`);
 });
 
@@ -271,7 +272,7 @@ test("should be able to apply hex color with opacity component", async () => {
 
     await click(".odoo-editor-editable");
     await animationFrame();
-    expect(".o_font_color_selector").toHaveCount(0);
+    await waitForNone(".o_font_color_selector");
     expect(getContent(el)).toBe(
         `<p><font style="color: rgba(1, 126, 132, 0.5);">[test]</font></p>`
     );
