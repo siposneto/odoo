@@ -427,7 +427,7 @@ class ResourceCalendar(models.Model):
                     intervals = []
                     current_start_day = start_date
 
-                    while current_start_day <= end_date:
+                    while current_start_day < end_date:
                         current_end_of_week = current_start_day + timedelta(days=6)
 
                         week_start = max(current_start_day, start_date)
