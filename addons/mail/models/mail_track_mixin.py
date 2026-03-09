@@ -247,14 +247,39 @@ class MailTrackMixin(models.AbstractModel):
             self._track_set_log_message(body)
 
     def _track_record(
-            self, records: BaseModel, track_fnames: Iterable[str],
+            self, records: BaseModel,
+            # either you track based on some field names
+            track_fnames: Iterable[str],
+            # either you track based on initial (and optional) end values;
+            initial_values: dict[int, ValuesType] | None = None, end_values: dict[int, ValuesType] | None = None,
             author: BaseModel | None = None, body: str | Markup | None = None,
         ):
         """ Log on 'self' changes performed on 'records' on self to centralize trackings.
         Use case: line model (e.g. move line, esg factor line) which reports their change
         on a parent model (e.g. move, esg factor). """
         self.ensure_one()
-        records._track_prepare(track_fnames)
+        if initial_values:
+            current_initial_values = self.env.cr.precommit.data.setdefault(f'mail.tracking.{records._name}', {})
+            for record in records:
+                record_values = current_initial_values.setdefault(record.id, {})
+                if record_values is None:
+                    record_values = {}
+                    current_initial_values[record.id] = record_values  # replace None -> forced tacking
+                record_init_values = initial_values.get(record.id)
+                for fname, fvalue in record_init_values.items():
+                    record_values.setdefault(fname, record._track_convert_value(fname, fvalue))
+        else:
+            records._track_prepare(track_fnames)
+
+        if end_values:
+            current_end_values = self.env.cr.precommit.data.setdefault(f'mail.tracking.end_values.{records._name}', {})
+            for record in records:
+                record_values = current_end_values.setdefault(record.id, {})
+                record_end_values = end_values.get(record.id)
+                for fname, fvalue in record_end_values.items():
+                    record_values.setdefault(fname, record._track_convert_value(fname, fvalue))
+
+
         target_data = self.env.cr.precommit.data.setdefault(f'mail.tracking.target.{records._name}', {})
         target_fnames_data = self.env.cr.precommit.data.setdefault(f'mail.tracking.target.fnames.{records._name}', {})
         for record in records:

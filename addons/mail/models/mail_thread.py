@@ -605,10 +605,11 @@ class MailThread(models.AbstractModel):
 
     def _track_record(
             self, records: BaseModel, track_fnames: Iterable[str],
+            initial_values: dict[int, ValuesType] | None = None, end_values: dict[int, ValuesType] | None = None,
             author: BaseModel | None = None, body: str | Markup | None = None,
         ):
         # override to add log info
-        super()._track_record(records, track_fnames, author=author, body=body)
+        super()._track_record(records, track_fnames, initial_values=initial_values, end_values=end_values, author=author, body=body)
         # set log author and message for tracking target
         if author:
             self._track_set_log_author(author)
