@@ -2927,6 +2927,12 @@
                 "language_regex": "^(es_419)$"
             },
             {
+                "name": "l10n_uz",
+                "filemask": "addons/l10n_uz/i18n/*.po",
+                "new_base": "addons/l10n_uz/i18n/l10n_uz.pot",
+                "language_regex": "^(uz)$"
+            },
+            {
                 "name": "l10n_uy",
                 "filemask": "addons/l10n_uy/i18n/*.po",
                 "new_base": "addons/l10n_uy/i18n/l10n_uy.pot",
