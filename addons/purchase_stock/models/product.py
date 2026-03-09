@@ -143,14 +143,14 @@ class ProductProduct(models.Model):
         if not warehouse_id:
             return Domain.OR([
                 [('location_dest_usage', 'in', ['customer', 'production'])],
-                [('location_final_id.usage', 'in', ['customer', 'production'])],
+                [('location_for_forecast.usage', 'in', ['customer', 'production'])],
             ])
         else:
             return Domain.AND([
                 [('location_id.warehouse_id', '=', warehouse_id)],
                 Domain.OR([
                     [('location_dest_id.warehouse_id', '!=', warehouse_id)],
-                    [('location_final_id.warehouse_id', '!=', warehouse_id)]
+                    [('location_for_forecast.warehouse_id', '!=', warehouse_id)]
                 ]),  # includes moves going to customer or production
                 [('location_dest_id.usage', '!=', 'inventory')]  # exclude scrap
             ])
@@ -164,7 +164,7 @@ class ProductProduct(models.Model):
         qty_by_product_location, qty_by_product_wh = super()._get_quantity_in_progress(location_ids, warehouse_ids)
         domain = self._get_lines_domain(location_ids, warehouse_ids)
         groups = self.env['purchase.order.line'].sudo()._read_group(domain,
-            ['order_id', 'product_id', 'uom_id', 'orderpoint_id', 'location_final_id'],
+            ['order_id', 'product_id', 'uom_id', 'orderpoint_id', 'location_for_forecast'],
             ['product_qty:sum'])
         for order, product, uom, orderpoint, location_final, product_qty_sum in groups:
             if orderpoint:
@@ -191,11 +191,11 @@ class ProductProduct(models.Model):
                     ('orderpoint_id', '=', False),
                     '|',
                         '&',
-                            ('location_final_id', '=', False),
+                            ('location_for_forecast', '=', False),
                             ('order_id.picking_type_id.default_location_dest_id', 'in', location_ids),
                         '&',
                             ('move_ids', '=', False),
-                            ('location_final_id', 'child_of', location_ids),
+                            ('location_for_forecast', 'child_of', location_ids),
                     '&',
                         ('move_dest_ids', '=', False),
                         ('orderpoint_id.location_id', 'in', location_ids)
