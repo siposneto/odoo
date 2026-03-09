@@ -74,7 +74,7 @@
                     <span name="o_delivery_method_name" t-field="dm.name"/>
                 </label>
             </div>
-            <div class="o_delivery_info_container flex-grow-1 flex-md-grow-0 d-flex justify-content-end align-items-center col-lg-5 gap-4">
+            <div class="o_delivery_info_container flex-grow-1 flex-md-grow-0 d-flex justify-content-between align-items-center col-md-5">
                 <!-- === Delivery estimated date === -->
                 <t t-if="dm.enable_delivery_estimate">
                     <t t-set="tooltip_title" t-value="'Estimated Delivery'"/>
