@@ -28,6 +28,7 @@ export class BuilderRange extends Component {
         saveUnit: { type: String, optional: true },
         applyWithUnit: { type: Boolean, optional: true },
         withNumberInput: { type: Boolean, optional: true },
+        displayRatioValue: { type: Boolean, optional: true },
     };
     static defaultProps = {
         ...BuilderComponent.defaultProps,
@@ -38,12 +39,19 @@ export class BuilderRange extends Component {
         displayRangeValue: false,
         applyWithUnit: true,
         withNumberInput: false,
+        displayRatioValue: false,
     };
     static components = { BuilderComponent, BuilderNumberInputBase };
 
     setup() {
         if (this.props.saveUnit && !this.props.unit) {
             throw new Error("'unit' must be defined to use the 'saveUnit' props");
+        }
+
+        if (this.props.displayRatioValue && !this.props.withNumberInput) {
+            throw new Error(
+                "'withNumberInput' must be enabled to use the 'displayRatioValue' prop"
+            );
         }
 
         if (this.props.withNumberInput) {
@@ -71,13 +79,33 @@ export class BuilderRange extends Component {
         this.preview = (value) => {
             if (this.props.withNumberInput) {
                 // Syncronize the values of range and text inputs during preview
-                this.inputRefNumber.el.value = value;
+                this.inputRefNumber.el.value = this.props.displayRatioValue
+                    ? this.toRatio(value)
+                    : value;
                 this.inputRefRange.el.value = value;
                 this.state.value = this.parseDisplayValue(value);
             }
             return preview(value);
         };
         this.state = state;
+    }
+
+    toRatio(value) {
+        if (!this.props.displayRatioValue) {
+            return value;
+        }
+        const inputValueAsNumber = Number(value);
+        const ratio = ((inputValueAsNumber - this.min) / (this.max - this.min)) * 100;
+        return Number(ratio.toFixed(2));
+    }
+
+    toValue(value) {
+        if (!this.props.displayRatioValue) {
+            return String(value);
+        }
+        const inputValueAsNumber = Number(value);
+        const originalValue = (inputValueAsNumber / 100) * (this.max - this.min) + this.min;
+        return String(originalValue.toFixed(2));
     }
 
     onChangeRange(e) {
@@ -112,6 +140,29 @@ export class BuilderRange extends Component {
         this.debouncedCommitNumberValue();
     }
 
+    clampValueForInput(value) {
+        // When displayRatioValue is true, the input displays ratioed values. So we
+        // simply clamp to that range. When false, use the original clampValue.
+        if (this.props.displayRatioValue) {
+            return Math.min(100, Math.max(0, value));
+        }
+        return this.clampValue(value);
+    }
+
+    onPreviewValue(value) {
+        if (!value) {
+            return;
+        }
+        const originalValue = this.toValue(parseFloat(value));
+        this.preview(originalValue);
+    }
+
+    onCommitValue(value) {
+        const originalValue = this.toValue(parseFloat(value || this.toRatio(this.min)));
+        const committedValue = this.commit(originalValue);
+        return this.toRatio(committedValue);
+    }
+
     get inputValueRange() {
         return this.state.value ? this.formatRawValue(this.state.value) : "0";
     }
@@ -127,7 +178,7 @@ export class BuilderRange extends Component {
     }
 
     get displayValueNumber() {
-        return this.formatRawValue(this.state.value).toString();
+        return this.formatRawValue(this.toRatio(this.state.value)).toString();
     }
 
     get className() {
@@ -145,5 +196,11 @@ export class BuilderRange extends Component {
 
     get textInputBaseProps() {
         return pick(this.props, ...Object.keys(textInputBasePassthroughProps));
+    }
+
+    get step() {
+        return this.props.displayRatioValue
+            ? (this.props.step / (this.max - this.min)) * 100
+            : this.props.step;
     }
 }

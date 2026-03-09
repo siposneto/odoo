@@ -34,11 +34,12 @@
             value="displayValueNumber"
             classes="'o-hb-input-field-number justify-content-end'"
             inputClasses="'o-hb-input-number text-end'"
-            commit="commit"
-            preview="preview"
-            clampValue.bind="clampValue"
+            commit.bind="onCommitValue"
+            preview.bind="onPreviewValue"
+            clampValue.bind="clampValueForInput"
             onKeydown.bind="onKeydownNumber"
-            selectTextOnFocus="true">
+            selectTextOnFocus="true"
+            step="step">
             <span class="o-hb-input-field-unit" t-out="props.unit"/>
         </BuilderNumberInputBase>
     </BuilderComponent>
