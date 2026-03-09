@@ -77,9 +77,9 @@ export class AnimateOption extends BaseOptionComponent {
 
         return hasDirection;
     }
+    // This is done as a stable fix
+    // TODO: remove in master
     async canHaveHoverEffect(el) {
-        const proms = this.getResource("hover_effect_allowed_predicates").map((p) => p(el));
-        const settledProms = await Promise.all(proms);
-        return settledProms.length && settledProms.every(Boolean);
+        return this.dependencies.animateOption.canHaveHoverEffect(el);
     }
 }
