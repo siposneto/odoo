@@ -260,12 +260,20 @@ class ProductTemplate(models.Model):
     def write(self, vals):
         # Clear empty ecommerce description content to avoid side-effects on product pages
         # when there is no content to display anyway.
-        if (
-            (description_ecommerce := vals.get('description_ecommerce'))
-            and is_html_empty(description_ecommerce)
-            and not ('media_iframe_video' in description_ecommerce or 'data-embedded' in description_ecommerce)  # don't remove "empty" video div
-        ):
-            vals['description_ecommerce'] = ''
+        if (description_ecommerce := vals.get('description_ecommerce')):
+            if isinstance(description_ecommerce, dict):
+                for lang, value in description_ecommerce.items():
+                    if (
+                        is_html_empty(value)
+                        and not ('media_iframe_video' in value or 'data-embedded' in value)
+                    ):
+                        description_ecommerce[lang] = ''
+            else:
+                if (
+                    is_html_empty(description_ecommerce)
+                    and not ('media_iframe_video' in description_ecommerce or 'data-embedded' in description_ecommerce)
+                ):
+                    vals['description_ecommerce'] = ''
         return super().write(vals)
 
     #=== BUSINESS METHODS ===#
