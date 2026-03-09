@@ -353,10 +353,15 @@ export class FormatPlugin extends Plugin {
             return true;
         });
 
+        const qwebDirectiveSelector = this.getResource("qweb_directive_selector");
         const tagetedFieldNodes = new Set(
             this.dependencies.selection
                 .getTargetedNodes()
-                .map((n) => closestElement(n, "*[t-field],*[t-out],*[t-esc]"))
+                .map((n) =>
+                    qwebDirectiveSelector.length
+                        ? closestElement(n, qwebDirectiveSelector.join(", "))
+                        : null
+                )
                 .filter(Boolean)
         );
         const formatSpec = formatsSpecs[formatName];

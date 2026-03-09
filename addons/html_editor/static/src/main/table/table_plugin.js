@@ -123,6 +123,8 @@ export class TablePlugin extends Plugin {
             ),
         ],
 
+        table_selected_cell_selector: "o_selected_td",
+
         /** Handlers */
         on_selectionchange_handlers: this.updateSelectionTable.bind(this),
         on_will_break_line_handlers: this.resetTableSelection.bind(this),

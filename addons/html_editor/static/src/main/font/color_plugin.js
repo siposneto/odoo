@@ -114,6 +114,7 @@ export class ColorPlugin extends Plugin {
 
     removeAllColor() {
         const colorModes = ["color", "backgroundColor"];
+        const tableSelectedCellSelector = this.getResource("table_selected_cell_selector");
         let someColorWasRemoved = true;
         while (someColorWasRemoved) {
             someColorWasRemoved = false;
@@ -126,7 +127,7 @@ export class ColorPlugin extends Plugin {
                             (n) =>
                                 isTextNode(n) ||
                                 (mode === "backgroundColor" &&
-                                    n.classList.contains("o_selected_td"))
+                                    n.classList.contains(tableSelectedCellSelector))
                         );
                     return hasAnyNodesColor(nodes, mode);
                 };
@@ -217,10 +218,15 @@ export class ColorPlugin extends Plugin {
             })
             .map((node) => findTopMostDecoration(node));
 
+        const qwebDirectiveSelector = this.getResource("qweb_directive_selector");
         const targetedFieldNodes = new Set(
             this.dependencies.selection
                 .getTargetedNodes()
-                .map((n) => closestElement(n, "*[t-field],*[t-out],*[t-esc]"))
+                .map((n) =>
+                    qwebDirectiveSelector.length
+                        ? closestElement(n, qwebDirectiveSelector.join(", "))
+                        : null
+                )
                 .filter(Boolean)
         );
 

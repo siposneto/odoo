@@ -5,10 +5,9 @@ import { withSequence } from "@html_editor/utils/resource";
 import { _t } from "@web/core/l10n/translation";
 
 import { FieldSelectorPopover } from "@html_editor/backend/dynamic_field/field_selector_popover";
-import { QWebPlugin } from "@html_editor/others/qweb_plugin";
+import { QWEB_T_OUT, QWebPlugin } from "@html_editor/others/qweb_plugin";
 import { Plugin } from "@html_editor/plugin";
 
-const QWEB_T_OUT = ["t-field", "t-out", "t-esc"];
 const DUMMY_CONTENT_ATTRS = ["data-oe-demo", "data-oe-expression-readable"];
 
 export class DynamicFieldPlugin extends Plugin {
