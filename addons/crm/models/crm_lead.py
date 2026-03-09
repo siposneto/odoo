@@ -1321,14 +1321,6 @@ class CrmLead(models.Model):
         }
         return action
 
-    def action_convert_to_opportunity(self):
-        self.ensure_one()
-        self.convert_opportunity(self.partner_id.id)
-        self._handle_partner_assignment(
-            force_partner_id=self._find_matching_partner().id,
-            create_missing=True
-        )
-
     # ------------------------------------------------------------
     # VIEWS
     # ------------------------------------------------------------
