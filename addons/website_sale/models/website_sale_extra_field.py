@@ -8,7 +8,12 @@ class WebsiteSaleExtraField(models.Model):
     _description = "E-Commerce Extra Info Shown on product page"
     _order = 'sequence'
 
-    website_id = fields.Many2one(comodel_name='website', index='btree_not_null')
+    product_tmpl_id = fields.Many2one(
+        comodel_name='product.template',
+        required=True,
+        ondelete='cascade',
+        index=True,
+    )
     sequence = fields.Integer(default=10)
     field_id = fields.Many2one(
         comodel_name='ir.model.fields',
@@ -18,3 +23,6 @@ class WebsiteSaleExtraField(models.Model):
     )
     label = fields.Char(related='field_id.field_description')
     name = fields.Char(related='field_id.name')
+    category_id = fields.Many2one(
+        comodel_name='product.attribute.category',
+    )
