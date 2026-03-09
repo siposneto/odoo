@@ -353,9 +353,13 @@
                                                 <a
                                                     t-if="combination_info['prevent_zero_price_sale']"
                                                     t-att-href="website.contact_us_button_url + '?subject=' + combination_info['display_name']"
-                                                    class="btn btn-primary btn_cta"
+                                                    class="o_wsale_product_btn_primary btn btn-primary btn_cta"
                                                 >
-                                                    Contact Us
+                                                    <i
+                                                        class="fa fa-fw fa-envelope-o o_not-animable"
+                                                        role="presentation"
+                                                    />
+                                                    <span class="o_label small ms-1">Contact Us</span>
                                                 </a>
                                                 <button
                                                     t-else=""
