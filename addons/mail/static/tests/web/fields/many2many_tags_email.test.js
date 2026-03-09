@@ -64,10 +64,7 @@ test("fieldmany2many tags email (edition)", async () => {
         count: 2,
     });
     expect(tags[0].innerText).toBe("gold");
-    expect(tags[0]).toHaveAttribute(
-        "data-tooltip",
-        "coucou@petite.perruche"
-    );
+    expect(tags[0]).toHaveAttribute("data-tooltip", "coucou@petite.perruche");
     // should have read Partner_2 2 times: when opening the dropdown and when saving the new email.
     await expect.waitForSteps([`web_read [${partnerId_2}]`, `web_save [${partnerId_2}]`]);
 });
@@ -96,8 +93,9 @@ test("fieldmany2many tags email popup close without filling", async () => {
     await insertText(".o-mail-RecipientsInputTagsListPopover input", "coucou@petite.perruche");
     // Close the modal dialog without saving (should remove partner from invalid records)
     await click(".o-mail-RecipientsInputTagsListPopover .btn-secondary");
-    // Selecting a partner with a valid email shouldn't open the modal dialog for the previous partner
+    await contains(".o-mail-RecipientsInputTagsListPopover", { count: 0 });
     await contains(".o_field_widget[name='partner_ids'] .badge", { count: 0 });
+    // Selecting a partner with a valid email shouldn't open the modal dialog for the previous partner
     await clickFieldDropdown("partner_ids");
     await clickFieldDropdownItem("partner_ids", "Valid Valeria");
     await contains(".o-mail-RecipientsInputTagsListPopover", { count: 0 });
@@ -112,7 +110,10 @@ test("many2many_tags_email widget can load more than 40 records", async () => {
     const messageId = pyEnv["mail.message"].create({ partner_ids: partnerIds });
     await start();
     await openFormView("mail.message", messageId, {
-        arch: "<form><field name='partner_ids' widget='many2many_tags'/></form>",
+        arch: `
+            <form>
+            <field name='partner_ids' widget='many2many_tags' options="{'visibleItemsLimit': 0}"/>
+            </form>`,
     });
     await contains('.o_field_widget[name="partner_ids"] .badge', { count: 100 });
     await contains(".o_form_editable");
