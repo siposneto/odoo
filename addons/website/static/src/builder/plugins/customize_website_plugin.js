@@ -1,4 +1,8 @@
-import { isCSSVariable, setBuilderCSSVariables, getBgImageURLFromEl } from "@html_builder/utils/utils_css";
+import {
+    isCSSVariable,
+    setBuilderCSSVariables,
+    getBgImageURLFromEl,
+} from "@html_builder/utils/utils_css";
 import { Plugin } from "@html_editor/plugin";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
 import { parseHTML } from "@html_editor/utils/html";
@@ -296,6 +300,7 @@ export class CustomizeWebsitePlugin extends Plugin {
                     rpc("/website/theme_customize_data_get", {
                         keys,
                         is_view_data: isViewData,
+                        draft: this.services.website.isDraftMode,
                     }).then((r) => {
                         if (!this.isDestroyed) {
                             for (const key of keys) {
@@ -790,6 +795,7 @@ export class WebsiteConfigAction extends BuilderAction {
                     enable: [...aggregatedToEnable],
                     disable: [...aggregatedToDisable],
                     reset_view_arch: shouldReset,
+                    draft: this.services.website.isDraftMode,
                 })
                     .then(() => Promise.all(defs.map((def) => def.resolve())))
                     .catch(() => Promise.all(defs.map((def) => def.reject())));

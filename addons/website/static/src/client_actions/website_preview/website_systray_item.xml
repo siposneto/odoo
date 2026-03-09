@@ -5,6 +5,7 @@
     <div class="d-flex">
         <WebsiteSwitcherSystrayItem t-if="this.hasMultiWebsites"/>
         <PublishSystrayItem t-if="this.canPublish"/>
+        <DraftModeSystrayItem />
         <MobilePreviewSystrayItem t-if="this.isRestrictedEditor" />
         <EditInBackendSystrayItem t-if="this.hasEditableRecordInBackend"/>
         <NewContentSystrayItem t-if="this.isRestrictedEditor" onNewPage="props.onNewPage"/>
