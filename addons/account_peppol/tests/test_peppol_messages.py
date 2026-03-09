@@ -277,6 +277,11 @@ class TestPeppolMessage(TestAccountMoveSendCommon, MailCommon):
         tracking = [('Peppol status', 'Unchecked', 'Partner is not on Peppol', 'company_1_data')]
         for track_bit in tracking[0]:
             self.assertIn(track_bit, peppol_track_msg.body)
+        self.assertMessageFields(peppol_track_msg, {
+            'model': self.invalid_partner._name,
+            'res_id': self.invalid_partner.id,
+            'subtype_id': self.env.ref('mail.mt_note'),
+        })
 
         self.assertEqual(wizard.invoice_edi_format, 'ubl_bis3')
         self.assertEqual(self.invalid_partner.peppol_verification_state, 'not_valid')  # not on peppol at all
