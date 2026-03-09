@@ -1,13 +1,6 @@
 import { useComponent, useLayoutEffect, useRef, useState, useSubEnv } from "@web/owl2/utils";
 import { LocalOverlayContainer } from "@html_editor/local_overlay_container";
-import {
-    Component,
-    onMounted,
-    onWillDestroy,
-    onWillStart,
-    onWillUnmount,
-    status,
-} from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, onWillStart, onWillUnmount, status } from "@odoo/owl";
 import { LazyComponent, loadBundle } from "@web/core/assets";
 import { browser } from "@web/core/browser/browser";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
@@ -121,6 +114,13 @@ export class WebsiteBuilderClientAction extends Component {
                 )}?path=${encodedPath}`;
                 this.websiteService.currentWebsiteId = websiteId;
             };
+            // If the path already contains ?draft_preview=1 (e.g. after a
+            // page reload or history navigation), restore the draft mode state
+            // so the toggle checkbox and subsequent navigations stay consistent.
+            const pathUrl = new URL(this.path, window.location.origin);
+            if (pathUrl.searchParams.has("draft_preview")) {
+                this.websiteService.isDraftMode = true;
+            }
             const proms = [
                 this.websiteService.fetchWebsites(),
                 this.websiteService.fetchUserGroups(),
@@ -402,6 +402,12 @@ export class WebsiteBuilderClientAction extends Component {
             deleteQueryParam("edit_translations", this.websiteService.contentWindow, true);
         }
 
+        // If draft mode is off but the param is still in the URL (e.g. after
+        // the user toggled it off), remove it so normal arch is rendered.
+        if (!this.websiteService.isDraftMode && url.searchParams.has("draft_preview")) {
+            deleteQueryParam("draft_preview", this.websiteService.contentWindow, true);
+        }
+
         this.toggleIsMobile(this.websiteContext.isMobile);
         this.preparePublicRootReady();
         this.setupClickListener();
@@ -459,13 +465,27 @@ export class WebsiteBuilderClientAction extends Component {
                 if (target !== "_blank") {
                     if (isTopWindowURL(closestEl)) {
                         url = new URL(href);
-                    } else if (
-                        this.websiteContent.el.contentWindow.location.pathname !==
-                        new URL(href).pathname
-                    ) {
+                    } else {
                         // This scenario triggers a navigation inside the iframe.
-                        this.websiteService.websiteRootInstance = undefined;
-                        this.isNavigatingToAnotherPage = Promise.withResolvers();
+                        // If draft mode is active, inject the param before the
+                        // browser navigates so the server always renders arch_draft
+                        if (this.websiteService.isDraftMode) {
+                            ev.preventDefault();
+                            const draftUrl = new URL(href);
+                            draftUrl.searchParams.set("draft_preview", "1");
+                            this.websiteService.websiteRootInstance = undefined;
+                            this.isNavigatingToAnotherPage = Promise.withResolvers();
+                            this.websiteContent.el.contentWindow.location.href =
+                                draftUrl.toString();
+                            return;
+                        }
+                        if (
+                            this.websiteContent.el.contentWindow.location.pathname !==
+                            new URL(href).pathname
+                        ) {
+                            this.websiteService.websiteRootInstance = undefined;
+                            this.isNavigatingToAnotherPage = Promise.withResolvers();
+                        }
                     }
                 }
             }

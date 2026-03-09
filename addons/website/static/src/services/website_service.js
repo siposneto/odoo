@@ -39,6 +39,7 @@ export const websiteService = {
         let websiteRootInstance;
         let isRestrictedEditor;
         let isDesigner;
+        let isDraftMode = false;
         let hasMultiWebsites;
         let actionJsId;
         const blockingProcesses = [];
@@ -140,6 +141,12 @@ export const websiteService = {
             },
             get bus() {
                 return bus;
+            },
+            get isDraftMode() {
+                return isDraftMode;
+            },
+            set isDraftMode(value) {
+                isDraftMode = value;
             },
             set pageDocument(document) {
                 pageDocument = document;

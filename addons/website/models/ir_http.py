@@ -256,10 +256,21 @@ class IrHttp(models.AbstractModel):
         else:
             allowed_company_ids = user.company_id.ids
 
+        extra_context = {}
+        # Allow website designers to preview draft (arch_draft) content by
+        # passing `?draft_preview=1` in the URL. This lets the frontend iframe
+        # render arch_draft instead of arch when draft mode is active.
+        if (
+            request.httprequest.args.get('draft_preview')
+            and user.has_group('website.group_website_designer')
+        ):
+            extra_context['draft_preview'] = True
+
         request.update_context(
             allowed_company_ids=allowed_company_ids,
             website_id=website.id,
             **cls._get_editor_context(),
+            **extra_context,
         )
 
         request.website = website.with_context(request.env.context)

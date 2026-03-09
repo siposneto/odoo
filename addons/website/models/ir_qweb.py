@@ -47,10 +47,33 @@ class IrQweb(models.AbstractModel):
             add_form_signature(element, self.sudo().env)
         return element, document, ref
 
+    def _get_asset_links(self, bundle, css=True, js=True, binary=False, debug=None, autoprefix=False):
+        """ Override to bypass the ormcache entirely when in draft_preview mode.
+
+        The ormcache key includes last_modified from the draft ir.attachment.
+        Within the same second, write_date does not change after a write(),
+        so the checksum stays identical and _generate_asset_links_cache returns
+        the already-compiled (stale) bundle URL instead of recompiling.
+        Bypassing the cache forces fresh path resolution and a new checksum
+        every time a draft color change is saved.
+        """
+        if self.env.context.get('draft_preview'):
+            from odoo.addons.base.models.ir_asset import IrAsset  # noqa: PLC0415
+            assets_params = self.env['ir.asset']._get_asset_params()
+            rtl = self.env['res.lang'].sudo()._lang_get(
+                code=(self.env.lang or self.env.user.lang)
+            ).direction == 'rtl'
+            return self._generate_asset_links(
+                bundle, css=css, js=js, binary=binary,
+                debug_assets=False, assets_params=assets_params,
+                rtl=rtl, autoprefix=autoprefix,
+            )
+        return super()._get_asset_links(bundle, css=css, js=js, binary=binary, debug=debug, autoprefix=autoprefix)
+
     # assume cache will be invalidated by third party on write to ir.ui.view
     def _get_template_cache_keys(self):
         """ Return the list of context keys to use for caching ``_compile``. """
-        return super()._get_template_cache_keys() + ['website_id', 'cookies_allowed']
+        return super()._get_template_cache_keys() + ['website_id', 'cookies_allowed', 'draft_preview']
 
     def _prepare_frontend_environment(self, values):
         """ Update the values and context with website specific value

@@ -9,7 +9,7 @@ from odoo import api, models
 from odoo.tools import BinaryBytes, file_open
 from odoo.addons.base.models.assetsbundle import EXTENSIONS
 
-_match_asset_file_url_regex = re.compile(r"^(/_custom/([^/]+))?/(\w+)/([/\w]+\.\w+)$")
+_match_asset_file_url_regex = re.compile(r"^(/_custom(_draft)?/([^/]+))?/(\w+)/([/\w]+\.\w+)$")
 
 
 class WebsiteAssets(models.AbstractModel):
@@ -17,7 +17,7 @@ class WebsiteAssets(models.AbstractModel):
     _description = 'Assets Utils'
 
     @api.model
-    def reset_asset(self, url, bundle):
+    def reset_asset(self, url, bundle, draft=False):
         """
         Delete the potential customizations made to a given (original) asset.
 
@@ -27,8 +27,10 @@ class WebsiteAssets(models.AbstractModel):
             bundle (str):
                 the name of the bundle in which the customizations to delete
                 were made
+
+            draft (bool): whether it's a draft mode or not
         """
-        custom_url = self._make_custom_asset_url(url, bundle)
+        custom_url = self._make_custom_asset_url(url, bundle, draft=draft)
 
         # Simply delete the attachement which contains the modified scss/js file
         # and the xpath view which links it
@@ -36,7 +38,7 @@ class WebsiteAssets(models.AbstractModel):
         self._get_custom_asset(custom_url).unlink()
 
     @api.model
-    def save_asset(self, url, bundle, content, file_type):
+    def save_asset(self, url, bundle, content, file_type, draft=False):
         """
         Customize the content of a given asset (scss / js).
 
@@ -53,8 +55,10 @@ class WebsiteAssets(models.AbstractModel):
 
             file_type (src):
                 either 'scss' or 'js' according to the file being customized
+
+            draft (bool): whether it's a draft mode or not
         """
-        custom_url = self._make_custom_asset_url(url, bundle)
+        custom_url = self._make_custom_asset_url(url, bundle, draft=draft)
         raw = (content or "\n").encode("utf-8")
 
         # Check if the file to save had already been modified
@@ -162,14 +166,15 @@ class WebsiteAssets(models.AbstractModel):
         if not m:
             return False
         return {
-            'module': m.group(3),
-            'resource_path': m.group(4),
+            'module': m.group(4),
+            'resource_path': m.group(5),
             'customized': bool(m.group(1)),
-            'bundle': m.group(2) or False
+            'draft': bool(m.group(2)),
+            'bundle': m.group(3) or False
         }
 
     @api.model
-    def _make_custom_asset_url(self, url, bundle_xmlid):
+    def _make_custom_asset_url(self, url, bundle_xmlid, draft=False):
         """
         Return the customized version of an asset URL, that is the URL the asset
         would have if it was customized.
@@ -182,7 +187,7 @@ class WebsiteAssets(models.AbstractModel):
             str: the URL the given asset would have if it was customized in the
                  given bundle
         """
-        return f"/_custom/{bundle_xmlid}{url}"
+        return f"/_custom{'_draft' if draft else ''}/{bundle_xmlid}{url}"
 
     @api.model
     def make_scss_customization(self, url, values):

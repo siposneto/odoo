@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.DraftModeSystrayItem">
+    <div class="o_menu_systray_item o_website_draft_mode d-flex ms-auto" t-on-click.prevent="this.toggleDraftMode">
+        <a href="#" class="o_nav_entry d-flex align-items-center mx-1" data-hotkey="d">
+            <span class="d-none d-md-block mx-0 pe-1">Draft Mode</span>
+            <CheckBox value="this.state.isDraftMode" className="'form-switch d-flex justify-content-center m-0 pe-none'"/>
+        </a>
+    </div>
+</t>
+
+</templates>
