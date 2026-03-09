@@ -7,6 +7,7 @@ from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.addons.account.models.account_payment_method import AccountPaymentMethod
 from odoo.addons.mail.tests.common import MailCommon
 from odoo.addons.test_mail.data.test_mail_data import MAIL_EML_ATTACHMENT
+from odoo import Command
 from odoo.tests import Form, tagged, new_test_user
 from odoo.exceptions import UserError, ValidationError
 
@@ -390,3 +391,19 @@ class TestAccountJournalAlias(AccountTestInvoicingCommon, MailCommon):
             journal_form.default_account_id = default_account
             journal_2 = journal_form.save()
         self.assertNotEqual(journal_1.alias_id.alias_name, journal_2.alias_id.alias_name)
+
+    def test_new_purchase_journal_gets_default_account(self):
+        journal = self.env['account.journal'].create({
+            'name': 'Test Peppol Purchase',
+            'type': 'purchase',
+            'code': 'TPEP',
+        })
+        self.env['account.move'].create({
+            'move_type': 'in_invoice',
+            'journal_id': journal.id,
+            'invoice_line_ids': [Command.create({
+                'name': 'test line',
+                'account_id': journal.default_account_id.id,
+                'price_unit': 10.0,
+            })],
+        })
