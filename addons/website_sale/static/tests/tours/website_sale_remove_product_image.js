@@ -30,18 +30,45 @@ const enterEditModeOfTestProduct = () => [
     ...clickOnEditAndWaitEditMode(),
 ];
 
-const removeImg = [
+registerWebsitePreviewTour(
+    "add_and_remove_main_product_image_no_variant",
     {
-        content: "Click on Remove",
-        trigger: ".o_customize_tab [data-container-title='Image'] button[data-action-id='removeMedia']",
-        run: "click",
+        url: "/shop?search=Test Remove Image",
     },
-    // If the snippet editor is not visible, the remove process is considered as
-    // finished.
+    () => [
+        ...enterEditModeOfTestProduct(),
+        {
+            content: "Double click on the product image",
+            trigger: ":iframe #o-carousel-product img[alt='Test Remove Image']",
+            run: "dblclick",
+        },
+        {
+            content: "Click on the new image",
+            trigger: ".o_select_media_dialog img[title='green.jpg']",
+            run: "click",
+        },
+        {
+            content: "Check that the snippet editor of the clicked image has been loaded",
+            trigger: ".o_customize_tab [data-container-title='Image']",
+        },
+        {
+            content: "Click on Remove",
+            trigger: ".o_customize_tab [data-container-title='Image']:has(.o-hb-image-size-info:contains(1.0 kB)) button[data-action-id='removeMedia']",
+            run: "click",
+        },
+        // If the snippet editor is not visible, the remove process is considered as finished.
+        {
+            content: "Check that the snippet editor is not visible",
+            trigger: ".o_customize_tab:not(:has([data-container-title='Image']))",
+        },
+    ]
+);
+registerWebsitePreviewTour(
+    "remove_main_product_image_with_variant",
     {
-        content: "Check that the snippet editor is not visible",
-        trigger: ".o_customize_tab:not(:has([data-container-title='Image']))",
+        url: "/shop?search=Test Remove Image",
     },
+<<<<<<< b74d61fa66130f5058ad9644a53e367a89ca3d61
 ];
 
 registerWebsitePreviewTour("add_and_remove_main_product_image_no_variant", {
@@ -74,3 +101,56 @@ registerWebsitePreviewTour("remove_main_product_image_with_variant", {
     ...clickOnImgAndWaitForLoad,
     ...removeImg,
 ]);
+||||||| 9555f548421b30e03c226cab6493290d16cf59a5
+];
+
+registerWebsitePreviewTour("add_and_remove_main_product_image_no_variant", {
+    url: "/shop?search=Test Remove Image",
+}, () => [
+    ...enterEditModeOfTestProduct(),
+    {
+        content: "Double click on the product image",
+        trigger: ":iframe #o-carousel-product img[alt='Test Remove Image']",
+        run: "dblclick",
+    },
+    {
+        content: "Click on the new image",
+        trigger: ".o_select_media_dialog img[title='green.jpg']",
+        run: "click",
+    },
+    {
+        content: "Check that the snippet editor of the clicked image has been loaded",
+        trigger: ".o_customize_tab [data-container-title='Image']",
+    },
+    ...removeImg,
+]);
+registerWebsitePreviewTour("remove_main_product_image_with_variant", {
+    url: "/shop?search=Test Remove Image",
+}, () => [
+    ...enterEditModeOfTestProduct(),
+    ...clickOnImgAndWaitForLoad,
+    ...clickOnSave(),
+    ...clickOnEditAndWaitEditMode(),
+    ...clickOnImgAndWaitForLoad,
+    ...removeImg,
+]);
+=======
+    () => [
+        ...enterEditModeOfTestProduct(),
+        ...clickOnImgAndWaitForLoad,
+        ...clickOnSave(),
+        ...clickOnEditAndWaitEditMode(),
+        ...clickOnImgAndWaitForLoad,
+        {
+            content: "Click on Remove",
+            trigger: ".o_customize_tab [data-container-title='Image']:has(.o-hb-image-size-info:contains(5.9 kB)) button[data-action-id='removeMedia']",
+            run: "click",
+        },
+        // If the snippet editor is not visible, the remove process is considered as finished.
+        {
+            content: "Check that the snippet editor is not visible",
+            trigger: ".o_customize_tab:not(:has([data-container-title='Image']))",
+        },
+    ]
+);
+>>>>>>> df11215ff347ec33311afa3918664739667c4f36
