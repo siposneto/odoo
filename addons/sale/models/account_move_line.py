@@ -213,3 +213,11 @@ class AccountMoveLine(models.Model):
     def _get_downpayment_lines(self):
         # OVERRIDE
         return self.sale_line_ids.filtered('is_downpayment').invoice_lines.filtered(lambda line: line.move_id._is_downpayment())
+
+    def _get_discount_lines(self):
+        lines = super()._get_discount_lines()
+        for company, company_lines in self.grouped('company_id').items():
+            discount_product = company.sudo().sale_discount_product_id
+            if discount_product:
+                lines |= company_lines.filtered(lambda line: line.product_id == discount_product)
+        return lines

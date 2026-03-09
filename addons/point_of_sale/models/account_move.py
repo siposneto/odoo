@@ -118,3 +118,11 @@ class AccountMoveLine(models.Model):
     def _compute_name(self):
         amls = self.filtered(lambda l: not l.move_id.pos_session_ids)
         super(AccountMoveLine, amls)._compute_name()
+
+    def _get_discount_lines(self):
+        lines = super()._get_discount_lines()
+        for line in self:
+            pos_orders = line.move_id.sudo().pos_order_ids
+            if pos_orders and line.product_id in pos_orders.config_id.discount_product_id:
+                lines |= line
+        return lines
