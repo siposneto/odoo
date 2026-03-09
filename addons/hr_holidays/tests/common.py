@@ -83,6 +83,8 @@ class TestHrHolidaysCommon(common.TransactionCase):
         cls.user_responsible_id = cls.user_responsible.id
         cls.user_employee = mail_new_test_user(cls.env, login='enguerran', password='enguerran', groups='hr_holidays.group_hr_holidays_employee')
         cls.user_employee_id = cls.user_employee.id
+        cls.user_employee2 = mail_new_test_user(cls.env, login='employee2', password='employee2', groups='hr_holidays.group_hr_holidays_employee')
+        cls.user_employee2_id = cls.user_employee2.id
         cls.external_user_employee = mail_new_test_user(cls.env, login='external', password='external', groups='base.group_user')
         cls.external_user_employee_id = cls.external_user_employee.id
         # Hr Data
@@ -109,6 +111,15 @@ class TestHrHolidaysCommon(common.TransactionCase):
             'company_id': cls.company.id,
         })
         cls.employee_emp_id = cls.employee_emp.id
+
+        cls.employee_emp2 = cls.env['hr.employee'].create({
+            'name': 'Louis Employee',
+            'user_id': cls.user_employee2_id,
+            'leave_manager_id': cls.user_responsible_id,
+            'department_id': cls.rd_dept.id,
+            'company_id': cls.company.id,
+        })
+        cls.employee_emp2_id = cls.employee_emp2.id
 
         cls.employee_external = cls.env['hr.employee'].create({
             'name': 'external Employee',

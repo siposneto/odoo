@@ -909,6 +909,7 @@ class HrLeave(models.Model):
         invalid_holidays.unlink()
         self.env['hr.leave.allocation'].invalidate_model(['leaves_taken', 'max_leaves'])  # missing dependency on compute
 
+        is_officer = self.env.user.has_group('hr_holidays.group_hr_holidays_user')
         for holiday in holidays:
             if not self.env.context.get('leave_fast_create'):
                 # Everything that is done here must be done using sudo because we might
@@ -919,7 +920,7 @@ class HrLeave(models.Model):
                 holiday_sudo.add_follower(holiday.employee_id.id)
                 if holiday.validation_type == 'manager':
                     holiday_sudo.message_subscribe(partner_ids=holiday.employee_id.leave_manager_id.partner_id.ids)
-                if holiday.validation_type == 'no_validation':
+                if holiday.validation_type == 'no_validation' or is_officer:
                     # Automatic validation should be done in sudo, because user might not have the rights to do it by himself
                     holiday_sudo.action_approve()
                     holiday_sudo.message_subscribe(partner_ids=holiday._get_responsible_for_approval().partner_id.ids)

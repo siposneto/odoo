@@ -396,8 +396,8 @@ class TestHrLeaveMandatoryDays(TransactionCase):
             'name': 'have been given the gray spot',
             'work_entry_type_id': self.work_entry_type.id,
             'employee_id': employee_emp_2.id,
-            'request_date_from': datetime(2021, 11, 6),
-            'request_date_to': datetime(2021, 11, 6),
+            'request_date_from': datetime(2021, 11, 3),
+            'request_date_to': datetime(2021, 11, 4),
         }])
 
         self.assertTrue(leave_1.has_mandatory_day)
@@ -416,7 +416,7 @@ class TestHrLeaveMandatoryDays(TransactionCase):
             'requires_allocation': False,
             'leave_validation_type': 'both',
         })
-        employee_leave = self.env['hr.leave'].create({
+        employee_leave = self.env['hr.leave'].with_user(self.employee_user).create({
             'name': 'Holiday 5 days',
             'employee_id': self.employee_emp.id,
             'work_entry_type_id': work_entry_type.id,
@@ -451,14 +451,13 @@ class TestHrLeaveMandatoryDays(TransactionCase):
             'requires_allocation': False,
             'leave_validation_type': 'both',
         })
-        employee_leave = self.env['hr.leave'].create({
+        employee_leave = self.env['hr.leave'].with_user(self.manager_user).create({
             'name': 'Holiday 4 days',
             'employee_id': self.employee_emp.id,
             'work_entry_type_id': work_entry_type.id,
             'request_date_from': datetime(2025, 5, 20),
             'request_date_to': datetime(2025, 5, 23),
         })
-        employee_leave.with_user(self.user_emp_leave_manager).action_approve()
         self.env['hr.leave.mandatory.day'].create({
             'name': 'Super duper mandatory day2',
             'company_id': self.company.id,
@@ -482,7 +481,7 @@ class TestHrLeaveMandatoryDays(TransactionCase):
             'requires_allocation': False,
             'leave_validation_type': 'both',
         })
-        employee_leave = self.env['hr.leave'].create({
+        employee_leave = self.env['hr.leave'].with_user(self.manager_user).create({
             'name': 'Holiday 5 days',
             'employee_id': self.employee_emp.id,
             'work_entry_type_id': work_entry_type.id,
@@ -496,7 +495,6 @@ class TestHrLeaveMandatoryDays(TransactionCase):
             'end_date': datetime(2025, 5, 13),
             'resource_calendar_id': self.default_calendar.id,
         })
-        employee_leave.with_user(self.hr_user).action_approve()
         self.assertEqual(employee_leave.state, 'validate', 'employee leave state should be in validate state')
         employee_leave.with_user(self.hr_user).action_back_to_approval()
         employee_leave.with_user(self.hr_user).action_refuse()
