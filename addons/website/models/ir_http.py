@@ -2,11 +2,13 @@
 import contextlib
 import functools
 import logging
+import threading
 import unittest
 from zoneinfo import ZoneInfoNotFoundError, ZoneInfo
 
 import werkzeug
 from lxml import etree
+from urllib3.util import parse_url
 
 import odoo
 from odoo import api, models, tools
@@ -34,23 +36,6 @@ def sitemap_qs2dom(qs, route, field='name'):
         else:
             return Domain.FALSE
     return Domain.TRUE
-
-
-def get_request_website():
-    """ Return the website set on `request` if called in a frontend context
-    (website=True on route).
-    This method can typically be used to check if we are in the frontend.
-
-    This method is easy to mock during python tests to simulate frontend
-    context, rather than mocking every method accessing request.website.
-
-    Don't import directly the method or it won't be mocked during tests, do:
-    ```
-    from odoo.addons.website.models import ir_http
-    my_var = ir_http.get_request_website()
-    ```
-    """
-    return request and getattr(request, 'website', False) or False
 
 
 class IrHttp(models.AbstractModel):
@@ -202,15 +187,39 @@ class IrHttp(models.AbstractModel):
 
     @classmethod
     def _match(cls, path):
-        if not hasattr(request, 'website_routing'):
-            website = request.env['website'].with_context(lang=None).get_current_website()
-            request.website_routing = website.id
+        website_id = request.env['ir.http'].get_current_website_id()
+        fallback_website_id = website_id or request.env['ir.http'].get_current_website_fallback()
 
-        return super()._match(path)
+        if not hasattr(request, 'website_routing'):
+            request.website_routing = website_id or fallback_website_id
+
+        # set website into the context, used by match for the default lang
+        if website_id:
+            request.update_context(website_id=website_id)
+        elif fallback_website_id:
+            request.update_context(fallback_website_id=fallback_website_id)
+
+        rule, args = super()._match(path)
+
+        # remove website_id from the context if it's not a website route
+        if website_id and not rule.endpoint.routing.get('website', False):
+            request.update_context(website_id=None, fallback_website_id=fallback_website_id)
+
+        return rule, args
 
     @classmethod
     def _pre_dispatch(cls, rule, arguments):
         super()._pre_dispatch(rule, arguments)
+
+        env = request.env
+        website_id = env.context.get('website_id') or env.context.get('fallback_website_id')
+        if not website_id:
+            website_id = env['ir.http'].get_current_website_fallback()
+        if website_id and not env.context.get('website_id'):
+            if request.is_frontend:
+                request.update_context(website_id=website_id)
+            else:
+                request.update_context(fallback_website_id=website_id)
 
         for record in arguments.values():
             if isinstance(record, models.BaseModel) and hasattr(record, 'can_access_from_current_website'):
@@ -224,45 +233,156 @@ class IrHttp(models.AbstractModel):
                     # low level.
                     raise werkzeug.exceptions.Forbidden()
 
+    @api.model
+    def get_current_website_id(self):
+        """ The current website is return in the following order:
+        - the website forced in session `force_website_id`
+        - False
+        """
+        if force_website_id := request.session.get('force_website_id'):
+            if force_website_id in self.env['website']._cached_data()['id']:
+                return force_website_id
+            else:
+                # Don't crash is session website got deleted
+                request.session.pop('force_website_id')
+
+        if website_id := request.env.context.get('website_id'):
+            if website_id in self.env['website']._cached_data()['id']:
+                return website_id
+        return False
+
+    @api.model
+    def get_current_website_fallback(self):
+        """ The current fallback website is return in the following order:
+        - (if frontend or fallback) the website matching the request's "domain"
+        - arbitrary the first website found in the database if `fallback` is set
+        to `True`
+        """
+        # Reaching this point means that:
+        # - We didn't find a website in the session or in the context.
+        # - And we are either:
+        #   - in a frontend context
+        #   - in a backend context (or early in the dispatch stack) and a
+        #     fallback website is requested.
+        # We will now try to find a website matching the request host/domain (if
+        # there is one on request) or return a random one.
+
+        # The format of `httprequest.host` is `domain:port`
+        domain_name = (
+            request and request.httprequest.host
+            or hasattr(threading.current_thread(), 'url') and threading.current_thread().url
+            or '')
+        return self._get_current_fallback_website_id(domain_name)
+
+    @api.model
+    @tools.ormcache('domain_name')
+    def _get_current_fallback_website_id(self, domain_name):
+        """Get the current website id.
+
+        First find the website for which the configured `domain` (after
+        ignoring a potential scheme) is equal to the given
+        `domain_name`. If a match is found, return it immediately.
+
+        If there is no website found for the given `domain_name`, either
+        fallback to the first found website (no matter its `domain`) or return
+        False depending on the `fallback` parameter.
+
+        :param domain_name: the domain for which we want the website.
+            In regard to the `url_parse` method, only the `netloc` part should
+            be given here, no `scheme`.
+        :type domain_name: string
+
+        :return: id of the found website, or False if no website is found and
+            `fallback` is False
+        :rtype: int or False
+        """
+        #    http://example.com:8042/over/there?name=ferret#nose
+        #     \_/   \_________/ \__/\_________/ \_________/ \__/
+        #      |         |       |       |           |        |
+        #   scheme   hostname   port    path       query   fragment
+        #            \_____________/
+        #                  |
+        #               netloc
+        #
+        # http://localhost:8080/hẞello => http://localhost/hẞello
+
+        def _filter_domain(website, domain_name, ignore_port=False):
+            """Ignore `scheme` from the `domain`, just match the `netloc` which
+            is host:port in the version of `url_parse` we use."""
+            url1 = parse_url(website.domain)
+            url2 = parse_url(domain_name)
+            if ignore_port:
+                return url1.host == url2.host
+            return url1.netloc == url2.netloc
+
+        # TODO: in master, store the computed field domain_punycode to avoid
+        #       the need to search on domain_name and domain_name_idna.
+        all_websites = self.env['website'].sudo().search([])
+
+        # Filter for the exact domain (to filter out potential subdomains) due
+        # to the use of ilike.
+        # `domain_name` could be an empty string, in that case multiple website
+        # without a domain will be returned
+        websites = all_websites.filtered(lambda w: _filter_domain(w, domain_name))
+        # If there is no domain matching for the given port, ignore the port.
+        websites = websites or all_websites.filtered(lambda w: _filter_domain(w, domain_name, ignore_port=True))
+
+        if not websites:
+            websites = websites.sudo().search([], limit=1)
+
+        return websites[0].id if websites else False
+
     @classmethod
     def _get_editor_context(cls):
         ctx = super()._get_editor_context()
-        if request.is_frontend_multilang and request.lang == cls._get_default_lang():
+        if request.is_frontend_multilang and request.lang == request.env['ir.http']._get_default_lang():
             ctx['edit_translations'] = False
         return ctx
 
     @classmethod
     def _frontend_pre_dispatch(cls):
+        """
+        tz is added into the context
+
+        The current website is add on the context in the following order:
+        - the website forced in session `force_website_id`
+        - the website set in context
+        - (if frontend or fallback) the website matching the request's "domain"
+        - arbitrary the first website found in the database if `fallback` is set
+          to `True`
+        - empty browse record
+        """
         super()._frontend_pre_dispatch()
 
         if not request.env.context.get('tz') and (tz := request.geoip.location.time_zone):
             with contextlib.suppress(ZoneInfoNotFoundError):
                 request.update_context(tz=ZoneInfo(tz).key)
 
-        website = request.env['website'].get_current_website()
-        user = request.env.user
+        context = cls._get_editor_context()
+
+        website_id = request.env['ir.http'].get_current_website_id()
+        if website_id:
+            context['website_id'] = website_id
+        elif website_id := request.env['ir.http'].get_current_website_fallback():
+            context['fallback_website_id'] = website_id
 
         # This is mainly to avoid access errors in website controllers
         # where there is no context (eg: /shop), and it's not going to
         # propagate to the global context of the tab. If the company of
         # the website is not in the allowed companies of the user, set
         # the main company of the user.
+        website = request.env['website'].browse(website_id)
+        user = request.env.user
         website_company_id = website.company_id.id
         if user == website.user_id:
             # avoid a read on res_company_user_rel in case of public user
-            allowed_company_ids = [website_company_id]
+            context['allowed_company_ids'] = [website_company_id]
         elif website_company_id in user._get_company_ids():
-            allowed_company_ids = [website_company_id]
+            context['allowed_company_ids'] = [website_company_id]
         else:
-            allowed_company_ids = user.company_id.ids
+            context['allowed_company_ids'] = user.company_id.ids
 
-        request.update_context(
-            allowed_company_ids=allowed_company_ids,
-            website_id=website.id,
-            **cls._get_editor_context(),
-        )
-
-        request.website = website.with_context(request.env.context)
+        request.update_context(**context)
 
     @classmethod
     def _post_dispatch(cls, response):
@@ -276,17 +396,15 @@ class IrHttp(models.AbstractModel):
         # matched. We have to assume we are going to match a frontend
         # route, hence the default True. Elsewhere, request.is_frontend
         # is set.
-        website_id = False
-        if getattr(request, 'is_frontend', True):
-            website_id = self.env.get('website_id', request.website_routing)
-        return super(IrHttp, self.with_context(website_id=website_id)).get_nearest_lang(lang_code)
+        irHttp = self
+        if website_id := (self.env['website'].sudo().get_current_website().id or request.website_routing):
+            irHttp = irHttp.with_context(website_id=website_id)
+        return super(IrHttp, irHttp).get_nearest_lang(lang_code)
 
-    @classmethod
-    def _get_default_lang(cls):
-        if getattr(request, 'is_frontend', True):
-            website = request.env['website'].sudo().get_current_website()
-            return request.env['res.lang']._get_data(id=website.default_lang_id.id)
-        return super()._get_default_lang()
+    @api.model
+    def _get_default_lang(self):
+        website = self.env['website'].sudo().get_current_website()
+        return self.env['res.lang']._get_data(id=website.default_lang_id.id)
 
     @classmethod
     def _get_translation_frontend_modules_name(cls):
@@ -309,7 +427,7 @@ class IrHttp(models.AbstractModel):
         if not page_info and req_page != "/" and req_page.endswith("/"):
             # mimick `_postprocess_args()` redirect
             path = request.httprequest.path[:-1]
-            if request.lang != cls._get_default_lang():
+            if request.lang != request.env['ir.http']._get_default_lang():
                 path = '/' + request.lang.url_code + path
             if request.httprequest.query_string:
                 path += '?' + request.httprequest.query_string.decode('utf-8')
@@ -328,7 +446,7 @@ class IrHttp(models.AbstractModel):
             Domain('redirect_type', 'in', ('301', '302'))
             # trailing / could have been removed by server_page
             & Domain('url_from', 'in', [req_page_with_qs, req_page.rstrip('/'), req_page + '/'])
-            & request.website.website_domain()
+            & request.env['website'].get_current_website().website_domain()
         )
         return request.env['website.rewrite'].sudo().search(domain, order='url_from DESC', limit=1)
 
@@ -396,33 +514,35 @@ class IrHttp(models.AbstractModel):
     @classmethod
     def _get_error_html(cls, env, code, values):
         if code in ('page_404', 'protected_403'):
-            return code.split('_')[1], env['ir.ui.view']._render_template('website.%s' % code, values)
+            website = request.env['website'].get_current_website(fallback=True)
+            return code.split('_')[1], website._render_template('website.%s' % code, values)
         return super()._get_error_html(env, code, values)
 
     @api.model
     def get_frontend_session_info(self):
+        website = self.env['website'].get_current_website()
         session_info = super().get_frontend_session_info()
         geoip_country_code = request.geoip.country_code
         geoip_phone_code = request.env['res.country']._phone_code_for(geoip_country_code) if geoip_country_code else None
         session_info.update({
-            'is_website_user': request.env.user.id == request.website.user_id.id,
+            'is_website_user': request.env.user.id == website.user_id.id,
             'geoip_country_code': geoip_country_code,
             'geoip_phone_code': geoip_phone_code,
             'lang_url_code': request.lang.url_code,
         })
         if request.env.user.has_group('website.group_website_restricted_editor'):
             session_info.update({
-                'website_id': request.website.id,
-                'website_company_id': request.website.company_id.id,
+                'website_id': website.id,
+                'website_company_id': website.company_id.id,
             })
-        session_info['bundle_params']['website_id'] = request.website.id
+        session_info['bundle_params']['website_id'] = website.id
         return session_info
 
-    @classmethod
-    def _is_allowed_cookie(cls, cookie_type):
+    @api.model
+    def _is_allowed_cookie(self, cookie_type):
         result = super()._is_allowed_cookie(cookie_type)
         if result and cookie_type == 'optional':
-            if not request.env['website'].get_current_website().cookies_bar:
+            if not self.env['website'].get_current_website().cookies_bar:
                 # Cookies bar is disabled on this website
                 return True
             accepted_cookie_types = json_scriptsafe.loads(request.cookies.get('website_cookies_bar', '{}'))
@@ -430,7 +550,7 @@ class IrHttp(models.AbstractModel):
             # pre-16.0 compatibility, `website_cookies_bar` was `"true"`.
             # In that case we delete that cookie and let the user choose again.
             if not isinstance(accepted_cookie_types, dict):
-                request.future_response.set_cookie('website_cookies_bar', max_age=0)
+                self.future_response.set_cookie('website_cookies_bar', max_age=0)
                 return False
 
             if 'optional' in accepted_cookie_types:

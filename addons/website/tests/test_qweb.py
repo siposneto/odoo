@@ -3,6 +3,7 @@
 import re
 from contextlib import contextmanager
 
+from odoo import http
 from odoo.http.router import root
 from odoo.tests.common import TransactionCase, tagged
 
@@ -201,7 +202,6 @@ class TestQweb(TransactionCaseWithUserDemo):
             self.assertEqual(env.cr.sql_log_count - init, queries, f'Maximum queries: {queries}')
 
         def check_website(template, name, queries):
-            queries += 1
             init = env.cr.sql_log_count
             with MockRequest(env, website=website) as request:
                 value = str(request.env['ir.qweb']._render(template, {'doc': name}))
@@ -312,9 +312,12 @@ class TestQwebProcessAtt(TransactionCase):
         self.website.cdn_url = "http://test.cdn"
         self.website.cdn_filters = "\n".join(["^(/[a-z]{2}_[A-Z]{2})?/a$", "^(/[a-z]{2})?/a$", "^/b$"])
 
+        self.env = self.env(context=dict(fallback_website_id=self.website.id))
+
     def _test_att(self, url, expect, tag='a', attribute='href'):
+        env = http.request.env if http.request else self.env
         self.assertEqual(
-            self.env['ir.qweb']._post_processing_att(tag, {attribute: url}),
+            env['ir.qweb']._post_processing_att(tag, {attribute: url}),
             expect
         )
 
@@ -552,8 +555,8 @@ class TestQwebDataSnippet(TransactionCase):
     def test_call_query_count_snippets_template(self):
         actual_queries = []
         with contextmanager(lambda: self._patchExecute(actual_queries))():
-            with MockRequest(self.env, website=self.env['website'].browse(1)):
-                render = self.env['ir.ui.view'].render_public_asset('website.snippets')
+            with MockRequest(self.env, website=self.env['website'].browse(1)) as request:
+                render = request.env['ir.ui.view'].render_public_asset('website.snippets')
                 self.assertTrue('name="Blockquote"' in render)
 
         re_sql = re.compile(r'\bir_ui_view\b', re.IGNORECASE)

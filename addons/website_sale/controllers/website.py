@@ -25,7 +25,8 @@ class WebsiteSaleForm(WebsiteForm):
         except ValidationError as e:
             return json.dumps({'error_fields': e.args[0]})
 
-        if not (order_sudo := request.cart):
+        website = self.env['website'].get_current_website()
+        if not (order_sudo := website.current_session_sale_order_id.sudo()):
             return json.dumps({'error': "No order found; please add a product to your cart."})
 
         if data['record']:
@@ -57,20 +58,23 @@ class Website(main.Website):
     def autocomplete(self, search_type=None, term=None, order=None, limit=5, max_nb_chars=999, options=None):
         options = options or {}
         if 'display_currency' not in options:
-            options['display_currency'] = request.website.currency_id
+            website = request.env['website'].get_current_website()
+            options['display_currency'] = website.currency_id
         return super().autocomplete(search_type, term, order, limit, max_nb_chars, options)
 
     @route()
     def get_current_currency(self, **kwargs):
+        website = request.env['website'].get_current_website()
         return {
-            'id': request.website.currency_id.id,
-            'symbol': request.website.currency_id.symbol,
-            'position': request.website.currency_id.position,
+            'id': website.currency_id.id,
+            'symbol': website.currency_id.symbol,
+            'position': website.currency_id.position,
         }
 
     @route()
     def change_lang(self, lang, **kwargs):
-        if cart := request.cart:
+        website = self.env['website'].get_current_website()
+        if cart := website.current_session_sale_order_id.sudo():
             request.env.add_to_compute(
                 cart.order_line._fields['name'],
                 cart.order_line.with_context(lang=lang),
