@@ -4775,6 +4775,58 @@ class TestValidationTools(common.BaseCase):
             view_validation.get_expression_field_names("set(field).intersection([1, 2])"),
             {'field'},
         )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x for row in matrix for x in row]"),
+            {'matrix'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x for x in items]"),
+            {'items'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x * factor for x in items]"),
+            {'items', 'factor'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("{x for x in items}"),
+            {'items'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("{k: v for k, v in pairs}"),
+            {'pairs'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("{k: v * scale for k, v in pairs}"),
+            {'pairs', 'scale'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("sum(x for x in values)"),
+            {'values'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x for x in items if x > threshold]"),
+            {'items', 'threshold'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x for x in items if x]"),
+            {'items'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x.name for x in items]"),
+            {'items'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x.upper() for x in items]"),
+            {'items'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("[x.name for x in obj.records]"),
+            {'obj'},
+        )
+        self.assertEqual(
+            view_validation.get_expression_field_names("{x.id: x.name for x in items}"),
+            {'items'},
+        )
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
