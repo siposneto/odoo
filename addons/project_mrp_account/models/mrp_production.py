@@ -27,7 +27,7 @@ class MrpProduction(models.Model):
     def write(self, vals):
         res = super().write(vals)
         for production in self:
-            if 'project_id' in vals and production.state != 'draft':
+            if 'project_id' in vals and production.state != 'draft' and production.picking_type_id.analytic_costs:
                 production.move_raw_ids._create_analytic_move()
                 production.workorder_ids._create_or_update_analytic_entry()
         return res
