@@ -69,9 +69,10 @@ from odoo.http.session import (
     session_store,
 )
 from odoo.http.session import Session as OdooHttpSession
-from odoo.modules.registry import Registry
+from odoo.modules.registry import Registry, _REGISTRY_CACHES
 from odoo.sql_db import Cursor
 from odoo.tools import SQL, DotDict, config, file_open, float_compare, mute_logger, profiler
+from odoo.tools.lru import LRU
 from odoo.tools.binary import BinaryBytes
 from odoo.tools.mail import single_email_re
 from odoo.tools.misc import diff_zip, find_in_path, lower_logging
@@ -1108,6 +1109,8 @@ class TransactionCase(BaseCase):
         cls.registry_start_invalidated = cls.registry.registry_invalidated
         cls.registry_start_sequence = cls.registry.registry_sequence
         cls.registry_cache_sequences = dict(cls.registry.cache_sequences)
+
+        cls.registry._Registry__caches = {k: LRU(_REGISTRY_CACHES[k], lru_content.items()) for k, lru_content in cls.registry._saved__cache.items()}
 
         def reset_changes():
             if (cls.registry_start_sequence != cls.registry.registry_sequence) or cls.registry.registry_invalidated:
