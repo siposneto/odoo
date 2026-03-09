@@ -1,13 +1,14 @@
-import { useRef, useState } from "@web/owl2/utils";
+import { useLayoutEffect, useRef, useState } from "@web/owl2/utils";
 import { _t } from "@web/core/l10n/translation";
 import { evaluateBooleanExpr } from "@web/core/py_js/py";
 import { registry } from "@web/core/registry";
 import { useNumpadDecimal } from "../numpad_decimal_hook";
 import { parseFloat } from "../parsers";
 import { useInputField } from "@web/views/fields/input_field_hook";
+import { hasTouch } from "@web/core/browser/feature_detection";
 import { standardFieldProps } from "../standard_field_props";
 
-import { Component, useEffect } from "@odoo/owl";
+import { Component } from "@odoo/owl";
 const formatters = registry.category("formatters");
 
 export class ProgressBarField extends Component {
@@ -39,7 +40,7 @@ export class ProgressBarField extends Component {
             isEditing: false,
         });
 
-        useEffect(
+        useLayoutEffect(
             () => {
                 this.resizeInput();
             },
@@ -49,7 +50,7 @@ export class ProgressBarField extends Component {
 
     resizeInput() {
         const input = this.currentValueRef.el;
-        if (input) {
+        if (input && !hasTouch()) {
             const displayValue = this.state.isEditing ? input.value : this.formatCurrentValue();
             const charCount = Math.max(3, (displayValue?.toString().length || 0) + 1);
             input.style.width = `${charCount}ch`;
@@ -89,7 +90,9 @@ export class ProgressBarField extends Component {
     }
 
     formatMaxValue(humanReadable = !this.state.isEditing) {
-        const formatter = formatters.get(this.props.record.fields[this.props.maxValueField]?.type ?? "integer");
+        const formatter = formatters.get(
+            this.props.record.fields[this.props.maxValueField]?.type ?? "integer"
+        );
         return formatter(this.maxValue, { humanReadable });
     }
 
