@@ -911,3 +911,14 @@ export async function resequence({
         throw error;
     }
 }
+
+export function getOfflineDisplayName(record) {
+    return (
+        record.data.complete_name ||
+        record.data.name ||
+        record.data.display_name ||
+        record.data.x_name ||
+        record.data.x_studio_name ||
+        _t("Record")
+    );
+}

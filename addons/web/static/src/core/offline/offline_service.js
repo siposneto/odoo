@@ -329,6 +329,10 @@ class OfflineManager extends Reactive {
 
             for (const [index, { key, value }] of Object.values(this._ormToSync)
                 .filter(({ value }) => !value.extras.error)
+                .sort(
+                    ({ value: value1 }, { value: value2 }) =>
+                        value1.extras.timestamp - value2.extras.timestamp
+                )
                 .entries()) {
                 if (index !== 0) {
                     await new Promise((r) => browser.setTimeout(r, 1000)); // Waits 1 second
