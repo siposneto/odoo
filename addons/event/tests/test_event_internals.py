@@ -776,6 +776,13 @@ class TestEventData(TestEventInternalsCommon):
         self.env['event.registration'].create(new_open_registration)
         reg_draft.write({'state': 'open'})
 
+    @users('user_eventmanager')
+    def test_event_date_tz_selection_excludes_special_timezones(self):
+        """ Test the dropdown menu when creating a new event is not displaying problematic timezones """
+        selection = dict(self.env['event.event']._fields['date_tz']._description_selection(self.env))
+        self.assertNotIn('localtime', selection)
+        self.assertNotIn('Factory', selection)
+
 
 @tagged('event_registration')
 @tagged('at_install', '-post_install')  # LEGACY at_install
