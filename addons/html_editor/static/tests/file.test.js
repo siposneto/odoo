@@ -258,6 +258,21 @@ test("Should not apply color to file box", async () => {
     expect(fileBox).not.toHaveClass("text-o-color-1");
 });
 
+test("Should remove file box with Backspace", async () => {
+    const { editor } = await setupEditor("<p>[]<br></p>");
+    const mockedUpload = patchUpload(editor);
+    execCommand(editor, "uploadFile");
+    await mockedUpload;
+    expect(".o_file_box").toHaveCount(1);
+    const fileBox = queryOne(".o_file_box");
+    editor.shared.selection.setSelection({
+        anchorNode: fileBox.parentElement,
+        anchorOffset: fileBox.parentElement.childNodes.length,
+    });
+    await press("Backspace");
+    expect(".o_file_box").toHaveCount(0);
+});
+
 describe("document tab in media dialog", () => {
     onRpc("ir.attachment", "search_read", () => [
         {
