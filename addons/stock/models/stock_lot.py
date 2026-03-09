@@ -23,7 +23,7 @@ PY_OPERATORS = {
 
 class StockLot(models.Model):
     _name = 'stock.lot'
-    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _inherit = ['mail.thread', 'mail.activity.mixin', 'barcode.uniqueness.mixin']
     _description = 'Lot/Serial'
     _check_company_auto = True
     _order = 'name, id'
