@@ -394,17 +394,23 @@ class ProductTemplate(models.Model):
 
     @api.depends('product_variant_ids.volume')
     def _compute_volume(self):
-        self._compute_template_field_from_variant_field('volume')
+        self.filtered(
+            lambda t: t.product_variant_count < 2
+        )._compute_template_field_from_variant_field('volume')
 
     def _set_volume(self):
-        self._set_product_variant_field('volume')
+        for template in self:
+            template.product_variant_ids.volume = template.volume
 
     @api.depends('product_variant_ids.weight')
     def _compute_weight(self):
-        self._compute_template_field_from_variant_field('weight')
+        self.filtered(
+            lambda t: t.product_variant_count < 2
+        )._compute_template_field_from_variant_field('weight')
 
     def _set_weight(self):
-        self._set_product_variant_field('weight')
+        for template in self:
+            template.product_variant_ids.weight = template.weight
 
     def _compute_is_product_variant(self):
         self.is_product_variant = False

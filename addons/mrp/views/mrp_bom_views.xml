@@ -24,7 +24,12 @@
                         </div>
                         <field name="operation_id" groups="mrp.group_mrp_routings" options="{'no_quick_create':True,'no_create_edit':True}"/>
                         <field name="possible_bom_product_template_attribute_value_ids" invisible="1"/>
-                        <field name="bom_product_template_attribute_value_ids" widget="many2many_tags" options="{'no_create': True}" groups="product.group_product_variant"/>
+                        <field
+                            name="bom_product_template_attribute_value_ids"
+                            widget="many2many_tags_color_dot"
+                            options="{'no_create': True, 'color_field': 'html_color'}"
+                            groups="product.group_product_variant"
+                        />
                     </group>
                 </form>
             </field>
@@ -101,7 +106,14 @@
                                     <field name="parent_product_tmpl_id" column_invisible="True" />
                                     <field name="uom_id" options="{'no_open': True, 'no_create': True, 'quantity_field': 'product_qty'}" groups="uom.group_uom" widget="many2one_uom"/>
                                     <field name="possible_bom_product_template_attribute_value_ids" column_invisible="True"/>
-                                    <field name="bom_product_template_attribute_value_ids" optional="hide" widget="many2many_tags" options="{'no_create': True}" column_invisible="parent.product_id" groups="product.group_product_variant"/>
+                                    <field
+                                        name="bom_product_template_attribute_value_ids"
+                                        widget="many2many_tags_color_dot"
+                                        options="{'no_create': True, 'color_field': 'html_color'}"
+                                        column_invisible="parent.product_id"
+                                        groups="product.group_product_variant"
+                                        optional="hide"
+                                    />
                                     <field name="allowed_operation_ids" column_invisible="True"/>
                                     <field name="operation_id" groups="mrp.group_mrp_routings" optional="hidden" column_invisible="parent.type not in ('normal', 'phantom')" options="{'no_quick_create':True,'no_create_edit':True}"/>
                                 </list>
@@ -163,7 +175,14 @@
                                     <field name="allowed_operation_ids" column_invisible="True"/>
                                     <field name="operation_id" groups="mrp.group_mrp_routings" options="{'no_quick_create':True,'no_create_edit':True}"/>
                                     <field name="possible_bom_product_template_attribute_value_ids" column_invisible="True"/>
-                                    <field name="bom_product_template_attribute_value_ids" optional="hide" widget="many2many_tags" options="{'no_create': True}" column_invisible="parent.product_id" groups="product.group_product_variant"/>
+                                    <field
+                                        name="bom_product_template_attribute_value_ids"
+                                        widget="many2many_tags_color_dot"
+                                        options="{'no_create': True, 'color_field': 'html_color'}"
+                                        groups="product.group_product_variant"
+                                        column_invisible="parent.product_id"
+                                        optional="hide"
+                                    />
                                 </list>
                             </field>
                        </page>
@@ -301,7 +320,12 @@
                     <field name="bom_code" optional="show"/>
                     <field name="bom_type"/>
                     <field name="bom_product_id" groups="product.group_product_variant" optional="hide"/>
-                    <field name="bom_product_template_attribute_value_ids" widget="many2many_tags" options="{'no_create': True}" groups="product.group_product_variant"/>
+                    <field
+                        name="bom_product_template_attribute_value_ids"
+                        widget="many2many_tags_color_dot"
+                        options="{'no_create': True, 'color_field': 'html_color'}"
+                        groups="product.group_product_variant"
+                    />
                     <field name="bom_product_qty" string="Quantity" optional="hide"/>
                     <field name="bom_product_uom_id" string="Unit" groups="uom.group_uom" optional="hide"/>
                     <field name="product_id" string="Component Variant" column_invisible="context.get('component_variant_count') == 1"/>
@@ -356,7 +380,12 @@
                                     <field name="uom_id" options="{'no_open':True,'no_create':True, 'quantity_field': 'product_qty'}" groups="uom.group_uom" widget="many2one_uom"/>
                                 </div>
                                 <field name="possible_bom_product_template_attribute_value_ids" invisible="1"/>
-                                <field name="bom_product_template_attribute_value_ids" widget="many2many_tags" options="{'no_create': True}" groups="product.group_product_variant"/>
+                                <field
+                                    name="bom_product_template_attribute_value_ids"
+                                    widget="many2many_tags_color_dot"
+                                    options="{'no_create': True, 'color_field': 'html_color'}"
+                                    groups="product.group_product_variant"
+                                />
                             </group>
                             <group string="Operation">
                                 <field name="company_id" invisible="1"/>
