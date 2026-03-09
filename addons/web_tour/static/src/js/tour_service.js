@@ -285,6 +285,8 @@ export const tourService = {
         odoo.isTourReady = (tourName) => getTourFromRegistry(tourName).wait_for.then(() => true);
 
         return {
+            hideTourPointers: () => pointer.setState({ isForcedVisible: false }),
+            showTourPointers: () => delete pointer.state.isForcedVisible,
             startTour,
             startTourRecorder,
         };

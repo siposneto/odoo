@@ -126,7 +126,7 @@ export function createPointerState() {
                         isZone,
                         onClick: null,
                         position: tooltipPosition,
-                        isVisible: true,
+                        isVisible: state.isForcedVisible ?? true,
                     });
                     break;
                 }
@@ -144,7 +144,7 @@ export function createPointerState() {
                             isZone,
                             onClick: null,
                             position: tooltipPosition,
-                            isVisible: true,
+                            isVisible: state.isForcedVisible ?? true,
                         });
                         return;
                     }
@@ -189,7 +189,7 @@ export function createPointerState() {
                         onClick,
                         position: tooltipPosition,
                         isZone,
-                        isVisible: true,
+                        isVisible: state.isForcedVisible ?? true,
                     });
                 }
             }
