@@ -378,10 +378,15 @@
                     </div>
                 </span>
             </li>
-            <li t-if="not forced_vat"/>
-            <li t-else="">
+            <li t-if="forced_vat">
                 <t t-out="company.country_id.vat_label or 'Tax ID'">Tax ID</t>:
                 <span t-out="forced_vat">US12345671</span>
+            </li>
+            <li t-else="">
+                <t t-if="company.vat">
+                    <t t-out="company.country_id.vat_label or 'Tax ID'">Tax ID</t>:
+                    <span t-out="company.vat"/>
+                </t>
             </li>
         </ul>
     </template>
