@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.ListGroupOption" >
+    <BuilderRow label.translate="Icons" tooltip.translate="Applies to all icons at once">
+        <BuilderButton action="'replaceListIcon'" preview="false">
+            <i class="fa fa-fw fa-refresh me-1"/> Replace Icons
+        </BuilderButton>
+    </BuilderRow>
+
+    <BuilderRow label.translate="Color" level="1">
+        <BuilderColorPicker enabledTabs="['solid', 'custom']" styleAction="'--s_list_group-icon-color'" />
+    </BuilderRow>
+
+    <BuilderRow label.translate="Background Color" level="1">
+        <BuilderColorPicker enabledTabs="['solid', 'custom', 'gradient']" styleAction="'--s_list_group-icon-bg-color'" />
+    </BuilderRow>
+
+</t>
+
+</templates>
