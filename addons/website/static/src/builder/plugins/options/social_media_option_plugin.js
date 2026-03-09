@@ -127,6 +127,11 @@ export class SocialMediaOption extends BaseOptionComponent {
     static selector = ".s_share, .s_social_media";
 }
 
+export class ShareMediaLinksOption extends BaseOptionComponent {
+    static template = "website.ShareMediaLinks";
+    static selector = ".s_share";
+}
+
 export class SocialMediaAnimateOption extends AnimateOption {
     static selector = ".s_social_media, .s_share";
     static applyTo = socialMediaElementsSelector;
@@ -151,6 +156,7 @@ class SocialMediaOptionPlugin extends Plugin {
         builder_options: [
             withSequence(TITLE_LAYOUT_SIZE, SocialMediaOption),
             withSequence(SNIPPET_SPECIFIC, SocialMediaLinks),
+            withSequence(SNIPPET_SPECIFIC, ShareMediaLinksOption),
             withSequence(ANIMATE, SocialMediaAnimateOption),
         ],
         so_content_addition_selector: [".s_share", ".s_social_media"],
@@ -161,6 +167,7 @@ class SocialMediaOptionPlugin extends Plugin {
             EditRecordedSocialMediaLinkAction,
             EditSocialMediaLinkAction,
             AddSocialMediaLinkAction,
+            ShareMediaLinksAction,
         },
         normalize_processors: this.normalize.bind(this),
         on_ready_to_save_document_handlers: this.saveRecordedSocialMedia.bind(this),
@@ -481,6 +488,30 @@ export class AddSocialMediaLinkAction extends BuilderAction {
                 editingElement.querySelector(":scope > a")
             )
         );
+    }
+}
+export class ShareMediaLinksAction extends BuilderAction {
+    static id = "shareMediaLinks";
+    getValue({ editingElement }) {
+        return JSON.stringify(
+            Array.from(editingElement.querySelectorAll(":scope > a"), (mediaEl) => ({
+                name: mediaEl.ariaLabel,
+                status: !mediaEl.classList.contains("d-none"),
+            }))
+        );
+    }
+    apply({ editingElement, value }) {
+        const mediaNameElMap = new Map();
+        const fragment = document.createDocumentFragment();
+        editingElement.querySelectorAll(":scope > a").forEach((mediaEl) => {
+            mediaNameElMap.set(mediaEl.ariaLabel, mediaEl);
+        });
+        JSON.parse(value).forEach((mediaInfo) => {
+            const shareMediaEl = mediaNameElMap.get(mediaInfo.name);
+            shareMediaEl.classList.toggle("d-none", !mediaInfo.status);
+            fragment.appendChild(shareMediaEl);
+        });
+        editingElement.appendChild(fragment);
     }
 }
 
