@@ -51,6 +51,8 @@ export class ColorList extends Component {
             return;
         }
         this.state.isExpanded = false;
+        // Workaround for M3 thing
+        this.colorlistRef.el.closest(".o_field_widget").dispatchEvent(new FocusEvent("focusout"));
     }
     onToggle(ev) {
         if (this.props.canToggle) {
