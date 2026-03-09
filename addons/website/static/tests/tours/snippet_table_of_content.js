@@ -12,7 +12,7 @@ const scrollToHeading = function (position) {
         content: `Scroll to h2 number ${position}`,
         trigger: `:iframe .s_table_of_content h2:eq(${position})`,
         run: function () {
-            this.anchor.scrollIntoView({ behavior: "smooth", block: "center" });
+            this.anchor.scrollIntoView({ behavior: "smooth", block: "start" });
         },
     };
 };

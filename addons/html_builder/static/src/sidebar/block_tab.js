@@ -82,8 +82,17 @@ export class BlockTab extends Component {
                                 // Add the dropzones corresponding to the snippet
                                 // and make them invisible.
                                 const selectors = this.shared.dropzone.getSelectors(snippetEl);
-                                const dropzoneEls =
-                                    this.shared.dropzone.activateDropzones(selectors);
+                                let dropzoneEls = this.shared.dropzone.activateDropzones(selectors);
+
+                                const dropzoneSelector = this.env.editor
+                                    .getResource("no_dropzone_on_click_selector")
+                                    .join(", ");
+                                if (dropzoneSelector) {
+                                    dropzoneEls = dropzoneEls.filter(
+                                        (dropzoneEl) => !dropzoneEl.closest(dropzoneSelector)
+                                    );
+                                }
+
                                 this.editable
                                     .querySelectorAll(".oe_drop_zone")
                                     .forEach((dropzoneEl) => dropzoneEl.classList.add("invisible"));
