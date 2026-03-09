@@ -1610,7 +1610,14 @@ def preload_registries(dbnames):
                     if post_install_suite.has_http_case():
                         with registry.cursor() as cr:
                             env = api.Environment(cr, api.SUPERUSER_ID, {})
+                            env.registry.clear_all_caches() # avoid to have a polutaed cache before starting the test and making the populated cache snapshot.
                             env['ir.qweb']._pregenerate_assets_bundles()
+                            _logger.info('Populating routing cache')
+                            env['ir.http'].routing_map()
+                            env['ir.http'].routing_map(env['website'].get_current_website().id)
+                            _logger.info('Snapshoting caches')
+                            env.registry._saved__cache = {k: lru._values.copy() for k, lru in env.registry._Registry__caches.items()}
+
                     result = loader.run_suite(post_install_suite, global_report=registry._assertion_report)
                     registry._assertion_report.update(result)
                     _logger.info("%d post-tests in %.2fs, %s queries",
