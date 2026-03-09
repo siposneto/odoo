@@ -7,6 +7,7 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 import { BuilderList } from "@html_builder/core/building_blocks/builder_list";
 import { BaseOptionComponent } from "@html_builder/core/utils";
 import { expect, test, describe } from "@odoo/hoot";
+import { advanceTime } from "@odoo/hoot-dom";
 import { onError, xml } from "@odoo/owl";
 import { contains } from "@web/../tests/web_test_helpers";
 
@@ -426,4 +427,47 @@ test("not editable builder list option", async () => {
     await contains(":iframe .test-options-target").click();
     expect(".we-bg-options-container .builder_list_add_item").toHaveCount(0);
     expect(".we-bg-options-container .o-hb-input-base[disabled]").toHaveCount(2);
+});
+
+test("loads more items when last row intersects", async () => {
+    addBuilderOption(
+        class extends BaseOptionComponent {
+            static selector = ".test-options-target";
+            static template = xml`
+                <BuilderList
+                    dataAttributeAction="'list'"
+                    itemShape="{ value: 'text' }"
+                    showDataLimit="10"
+                />`;
+        }
+    );
+
+    const list = Array.from({ length: 30 }, (_, i) => ({
+        value: `item ${i}`,
+    }));
+
+    await setupHTMLBuilder(
+        `<div class="test-options-target" data-list='${JSON.stringify(list)}'>
+            content
+        </div>`
+    );
+
+    await contains(":iframe .test-options-target").click();
+
+    expect(".we-bg-options-container .o_row_draggable").toHaveCount(10);
+    expect(".we-bg-options-container .fa-spinner").toHaveCount(0);
+
+    await contains(".we-bg-options-container .o_we_table_wrapper").scroll({ top: 999999 });
+    await advanceTime(0);
+    expect(".we-bg-options-container .fa-spinner").toHaveCount(1);
+    await advanceTime(300);
+    expect(".we-bg-options-container .o_row_draggable").toHaveCount(20);
+    expect(".we-bg-options-container .fa-spinner").toHaveCount(0);
+
+    await contains(".we-bg-options-container .o_we_table_wrapper").scroll({ top: 999999 });
+    await advanceTime(0);
+    expect(".we-bg-options-container .fa-spinner").toHaveCount(1);
+    await advanceTime(300);
+    expect(".we-bg-options-container .o_row_draggable").toHaveCount(30);
+    expect(".we-bg-options-container .fa-spinner").toHaveCount(0);
 });
