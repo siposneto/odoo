@@ -19,7 +19,7 @@
                     <separator/>
                     <filter name="filter_session_rating_happy" domain="[('rating_ids', '!=', False), ('rating_avg', '&gt;=', 3.66)]" string="Happy"/>
                     <filter name="filter_session_rating_neutral" domain="[('rating_ids', '!=', False), ('rating_avg', '&gt;=', 2.33), ('rating_avg', '&lt;', 3.66)]" string="Neutral"/>
-                    <filter name="fiter_session_rating_unhappy" domain="[('rating_ids', '!=', False), ('rating_avg', '&lt;', 2.33) ]" string="Unhappy"/>
+                    <filter name="filter_session_rating_unhappy" domain="[('rating_ids', '!=', False), ('rating_avg', '&lt;', 2.33) ]" string="Unhappy"/>
                     <separator />
                     <filter name="filter_session_date" date="create_date" string="Session Date">
                         <filter name="rated_on_last_24_hours" string="Last 24 Hours" domain="[('create_date', '&gt;', '-1d')]"/>
@@ -204,6 +204,7 @@
             <field name="view_mode">kanban,list,pivot,graph,form</field>
             <field name="domain">[('livechat_channel_id', 'in', [active_id])]</field>
             <field name="context">{
+                'search_default_filter_session_date': 'custom_rated_on_last_30_days',
                 'search_default_livechat_channel_id': [active_id],
                 'default_livechat_channel_id': active_id,
             }</field>
