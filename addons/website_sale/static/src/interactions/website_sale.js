@@ -3,6 +3,7 @@ import { registry } from '@web/core/registry';
 import { hasTouch, isBrowserFirefox } from '@web/core/browser/feature_detection';
 import { redirect, url } from '@web/core/utils/urls';
 import { uniqueId } from '@web/core/utils/functions';
+import { _t } from "@web/core/l10n/translation";
 import { markup } from '@odoo/owl';
 import wSaleUtils from '@website_sale/js/website_sale_utils';
 import { ProductImageViewer } from '@website_sale/js/components/website_sale_image_viewer';
@@ -340,7 +341,7 @@ export class WebsiteSale extends Interaction {
         const button = ev.target;
         const isExpanded = button.getAttribute('aria-expanded') === 'true';
 
-        button.innerHTML = isExpanded ? "View Less" : "View More";
+        button.innerHTML = isExpanded ? _t("View Less") : _t("View More");
     }
 
     /**
