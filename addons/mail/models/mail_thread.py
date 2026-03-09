@@ -588,7 +588,8 @@ class MailThread(models.AbstractModel):
         tracking message. """
         body_values = self.env.cr.precommit.data.setdefault(f'mail.tracking.target.message.{track_records._name}', {})
         for id_ in track_records.ids:
-            body_values[id_] = message
+            for parent in self:
+                body_values.setdefault(id_, {}).setdefault(self._name, {})[parent.id] = message
 
     # track posting
     # ------------------------------------------------------
@@ -632,7 +633,8 @@ class MailThread(models.AbstractModel):
         # find content to log as body
         if track_records:
             target_bodies = self.env.cr.precommit.data.get(f'mail.tracking.target.message.{track_records._name}', {})
-            bodies = {record.id: target_bodies[track_records[0].id] for record in self} if track_records[0].id in target_bodies else {}
+            bodies = target_bodies.get(track_records[0].id, {}).get(self._name, {})
+            # bodies = {record.id: target_bodies[track_records[0].id] for record in self} if track_records[0].id in target_bodies else {}
             authors = self.env.cr.precommit.data.get(f'mail.tracking.author.{self._name}', {})
         else:
             bodies = self.env.cr.precommit.data.get(f'mail.tracking.message.{self._name}', {})
