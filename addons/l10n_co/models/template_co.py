@@ -11,7 +11,14 @@ class AccountChartTemplate(models.AbstractModel):
         return {
             'property_account_receivable_id': 'co_puc_130500',
             'property_account_payable_id': 'co_puc_220500',
+<<<<<<< 83c4d4c2e677130b76cf95eb57ca6042ab8a0ea0
             'code_digits': '0',
+||||||| 9e87aa7def8f476efaee43e3497f5faa28c1b685
+=======
+            'property_account_expense_categ_id': 'co_puc_610000',
+            'property_account_income_categ_id': 'co_puc_417500',
+            'property_stock_valuation_account_id': 'co_puc_140500',
+>>>>>>> fb4dd3fed00d24deb3b70379f00b9d47f7ef4960
         }
 
     @template('co', 'res.company')
