@@ -50,7 +50,11 @@ export class DiscussAvatar extends Component {
         if (this.channel) {
             return this.channel.showThreadIcon({ ignoreTyping: !this.props.typing });
         }
-        if (this.props.member || this.props.persona) {
+        const persona = this.props.member || this.props.persona;
+        if (persona?.partner_share == true && persona.im_status === "im_partner") {
+            return false;
+        }
+        if (persona) {
             return true;
         }
         return false;
