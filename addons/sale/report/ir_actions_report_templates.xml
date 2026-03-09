@@ -223,7 +223,19 @@
                                     class="w-100"
                                     t-att-style="padding_style"
                                 >
-                                    <span t-field="line.name">Bacon Burger</span>
+                                    <table class="o_product_cell">
+                                        <tr>
+                                            <td class="o_product_image_cell">
+                                                <img t-if="doc.company_id.sale_display_product_images and line.product_id.image_128"
+                                                    t-att-src="image_data_uri(line.product_id.image_128)"
+                                                    alt="Product"
+                                                    class="o_sale_report_product_image"/>
+                                            </td>
+                                            <td class="o_product_name_cell">
+                                                <span t-field="line.name">Bacon Burger</span>
+                                            </td>
+                                        </tr>
+                                    </table>
                                 </td>
                                 <td name="td_product_quantity" class="o_td_quantity text-end">
                                     <span t-field="line.product_uom_qty" class="text-nowrap">3</span>
