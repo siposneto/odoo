@@ -1595,12 +1595,11 @@ class AccountMove(models.Model):
 
             for element in tree.xpath('.//Allegati'):
                 raw_name = get_text(element, './/NomeAttachment') or ''
-                raw_ext = get_text(element, './/FormatoAttachment') or ''
-                self.l10n_it_edi_attachment_name = f"{raw_name}.{raw_ext}" if raw_ext else raw_name
-                self.l10n_it_edi_attachment_file = get_text(element, './/Attachment')
+                raw_ext = (get_text(element, './/FormatoAttachment') or '').lower()
                 self.sudo().message_post(
                     body=(_("Attachment from XML")),
-                    attachments=[(self.l10n_it_edi_attachment_name, b64decode(self.l10n_it_edi_attachment_file))],
+                    attachments=[(f"{raw_name}.{raw_ext}" if raw_ext and not raw_name.lower().endswith(raw_ext) else raw_name,
+                    b64decode(get_text(element, './/Attachment')))],
                 )
 
             global_enasarco_lines = []
