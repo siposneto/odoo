@@ -122,6 +122,7 @@ export class EpsonPrinter extends BasePrinter {
     setup({ printer }) {
         super.setup(...arguments);
         this.printer_ip = printer.printer_ip;
+        this.iface_cashdrawer = printer.iface_cashdrawer;
         if (this.use_lna) {
             this.lnaTargetAddressSpace = getLNATargetAddressSpace(this.address);
         }

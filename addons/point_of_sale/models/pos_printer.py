@@ -53,6 +53,8 @@ class PosPrinter(models.Model):
         ),
     )
     use_lna = fields.Boolean(string="Use Local Network Access")
+    sequence = fields.Integer(copy=False)
+    iface_cashdrawer = fields.Boolean(string='Link Cashdrawer', help="Automatically open the cashdrawer.")
 
     def copy_data(self, default=None):
         default = dict(default or {}, pos_config_ids=[(5, 0, 0)], printer_ip="0.0.0.0")
@@ -62,13 +64,19 @@ class PosPrinter(models.Model):
                 vals['name'] = _("%s (copy)", printer.name)
         return vals_list
 
+    @api.onchange('use_type')
+    def _onchange_use_type(self):
+        """Disable iface_cashdrawer when printer type is preparation"""
+        if self.use_type == "preparation" :
+            self.iface_cashdrawer = False
+
     @api.model
     def _load_pos_data_domain(self, data, config):
         return [('id', 'in', config.preparation_printer_ids.ids + config.receipt_printer_ids.ids)]
 
     @api.model
     def _load_pos_data_fields(self, config):
-        return ['id', 'name', 'product_categories_ids', 'printer_type', 'use_type', 'use_lna', 'printer_ip']
+        return ['id', 'name', 'product_categories_ids', 'printer_type', 'use_type', 'use_lna', 'printer_ip', 'iface_cashdrawer', 'sequence']
 
     @api.constrains('printer_ip')
     def _constrains_printer_ip(self):
