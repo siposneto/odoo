@@ -1,4 +1,4 @@
-import { useRef, useEffect } from "@web/owl2/utils";
+import { useRef } from "@web/owl2/utils";
 import { BuilderComponent } from "@html_builder/core/building_blocks/builder_component";
 import { BuilderListDialog } from "@html_builder/core/building_blocks/builder_list_dialog";
 import {
@@ -7,7 +7,7 @@ import {
     useInputBuilderComponent,
 } from "@html_builder/core/utils";
 import { isSmallInteger } from "@html_builder/utils/utils";
-import { Component, onWillUpdateProps } from "@odoo/owl";
+import { Component, onWillUpdateProps, useEffect } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { SelectMenu } from "@web/core/select_menu/select_menu";
 import { useSortable } from "@web/core/utils/sortable_owl";
@@ -40,7 +40,7 @@ export class BuilderList extends Component {
         columnWidth: { optional: true },
         forbidLastItemRemoval: { type: Boolean, optional: true },
         isEditable: { type: Boolean, optional: true },
-        showDataLimit: { type: Number, optional: true },
+        showDataLimit: { type: Number, optional: true, validate: (value) => value > 0 },
     };
     static defaultProps = {
         addItemTitle: _t("Add"),
@@ -81,7 +81,7 @@ export class BuilderList extends Component {
                     return;
                 }
 
-                this.observer = new IntersectionObserver(
+                let observer = new IntersectionObserver(
                     (entries) => {
                         entries.forEach((entry) => {
                             if (
@@ -94,21 +94,21 @@ export class BuilderList extends Component {
                         });
                     },
                     {
+                        root: this.tableRef.el.parentElement,
                         threshold: 1.0,
                         rootMargin: "100px",
                     }
                 );
-
-                this.observer.observe(this.tableRef.el.lastElementChild);
+                observer.observe(this.tableRef.el.lastElementChild);
 
                 return () => {
-                    if (this.observer) {
-                        this.observer.disconnect();
-                        this.observer = null;
+                    if (observer) {
+                        observer.disconnect();
+                        observer = null;
                     }
                 };
             },
-            () => [this.state.value]
+            () => [this.state.value, this.state.showDataLimit]
         );
 
         onWillUpdateProps((props) => {
@@ -147,9 +147,10 @@ export class BuilderList extends Component {
     clampShowDataLimit() {
         const totalLength = this.getIncludedRecords().length;
         if (this.state.showDataLimit >= totalLength) {
-            this.state.showDataLimit =
-                Math.ceil((totalLength | this.state.showDataLimit) / this.props.showDataLimit) *
-                this.props.showDataLimit;
+            this.state.showDataLimit = Math.max(
+                this.props.showDataLimit,
+                Math.ceil(totalLength / this.props.showDataLimit) * this.props.showDataLimit
+            );
         }
     }
 
@@ -300,5 +301,14 @@ export class BuilderList extends Component {
 
     loadMoreItems() {
         this.state.showDataLimit += this.props.showDataLimit;
+    }
+
+    get columnCount() {
+        return (
+            Object.keys(this.props.itemShape).length -
+            this.props.hiddenProperties.length +
+            1 + // for delete column which is always there in dom
+            (this.props.sortable ? 1 : 0)
+        );
     }
 }

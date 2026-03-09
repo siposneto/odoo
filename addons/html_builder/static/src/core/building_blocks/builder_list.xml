@@ -52,11 +52,8 @@
                                 </td>
                             </tr>
                         </t>
-                        <tr t-if="state.isLoadingMore or visibleItems.length lt getIncludedRecords().length">
-                            <td
-                                t-att-colspan="Object.keys(props.itemShape).filter(key => !props.hiddenProperties.includes(key)).length + 2"
-                                class="text-center py-1"
-                            >
+                        <tr t-if="state.isLoadingMore">
+                            <td t-att-colspan="columnCount" class="text-center py-1">
                                 <i class="fa fa-spinner fa-spin me-2"/>
                                 Loading more items...
                             </td>
