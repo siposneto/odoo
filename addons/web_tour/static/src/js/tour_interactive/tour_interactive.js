@@ -3,7 +3,7 @@ import * as hoot from "@odoo/hoot-dom";
 import { utils } from "@web/core/ui/ui_service";
 import { TourStep } from "@web_tour/js/tour_step";
 import { TourInteractiveObserver } from "@web_tour/js/tour_interactive/tour_interactive_observer";
-import { pointerState } from "@web_tour/js/tour_pointer/tour_pointer";
+import { TourInteractivePointer } from "@web_tour/js/tour_interactive/tour_interactive_pointer";
 
 /**
  * @typedef ConsumeEvent
@@ -31,7 +31,7 @@ export class TourInteractive {
     }
 
     /**
-     * @param {import("@web_tour/js/tour_pointer/tour_pointer").TourPointer} pointer
+     * @param env
      * @param {Function} onTourEnd
      */
     start(env, onTourEnd) {
@@ -42,6 +42,8 @@ export class TourInteractive {
         TourInteractive.observer = new TourInteractiveObserver(() => this._onMutation());
         TourInteractive.observer.observe(document.body);
         this.currentActionIndex = tourState.getCurrentIndex();
+
+        this.pointer = new TourInteractivePointer(env);
         this.play();
         env.bus.addEventListener("ACTION_MANAGER:UPDATE", () => (this.isBusy = true));
         env.bus.addEventListener("ACTION_MANAGER:UI-UPDATED", () => (this.isBusy = false));
@@ -84,6 +86,7 @@ export class TourInteractive {
 
     play() {
         this.removeListeners();
+        this.pointer.remove();
         if (this.currentActionIndex === this.actions.length) {
             TourInteractive.observer.disconnect();
             this.onTourEnd();
@@ -110,12 +113,8 @@ export class TourInteractive {
     }
 
     updatePointer() {
-        pointerState.trigger = undefined;
         if (this.anchorEls.length) {
-            pointerState.trigger = this.anchorEls[0];
-            pointerState.content = this.currentAction.content;
-            pointerState.position = this.currentAction.tooltipPosition;
-            pointerState.isZone = this.currentAction.event === "drop";
+            this.pointer.pointTo(this.anchorEls[0], this.currentAction);
         }
     }
 
@@ -435,7 +434,7 @@ export class TourInteractive {
                 ) {
                     this.backward();
                 } else {
-                    pointerState.trigger = undefined;
+                    // pointerState.trigger = undefined;
                 }
                 return;
             }
