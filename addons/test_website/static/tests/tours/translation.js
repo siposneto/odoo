@@ -7,6 +7,51 @@ import {
 import { stepUtils } from "@web_tour/tour_utils";
 import { translationIsReady } from "@web/core/l10n/translation";
 
+function editAce(row, column, text) {
+    return {
+        trigger: `#resource-editor .ace_editor`,
+        async run({ anchor }) {
+            const getEditor = () => {
+                try {
+                    const ed = window.ace.edit(anchor);
+                    return ed && ed.getSession() ? ed : null;
+                } catch {
+                    return null;
+                }
+            };
+
+            // Wait for Ace instance to be ready
+            let editor = getEditor();
+            while (!editor) {
+                await new Promise((r) => setTimeout(r, 50));
+                editor = getEditor();
+            }
+
+            const session = editor.getSession();
+            editor.focus();
+
+            // Insert text
+            session.insert({ row, column }, text);
+
+            // Ensure synchronization with Odoo's hidden textarea
+            await new Promise((resolve, reject) => {
+                let attempts = 0;
+                const verify = () => {
+                    if (session.getLine(row).includes(text)) {
+                        editor._emit("change");
+                        resolve();
+                    } else if (attempts++ > 100) {
+                        reject(new Error("Ace sync failed"));
+                    } else {
+                        requestAnimationFrame(verify);
+                    }
+                };
+                verify();
+            });
+        },
+    };
+}
+
 function createNewPage() {
     return [
         {
@@ -97,12 +142,18 @@ function saveHtmlEditor() {
     return [
         {
             content: "Save the html editor",
-            trigger: ".o_resource_editor button.btn-primary",
+            trigger: ".o_resource_editor .d-flex button.btn-primary",
             run: "click",
         },
         {
+            trigger: ".o_resource_editor .d-flex button.btn-primary:has(.fa.fa-spin)",
+        },
+        {
+            trigger: ".o_resource_editor .d-flex button.btn-primary:not(:has(.fa.fa-spin))",
+        },
+        {
             content: "Close the html editor",
-            trigger: ".o_resource_editor button.btn-secondary",
+            trigger: ".o_resource_editor .d-flex button.btn-secondary",
             run: "click",
         },
     ];
@@ -120,13 +171,8 @@ function singleLanguage() {
         {
             content: "Change text",
             trigger: 'div.ace_line .ace_xml:contains("oe_structure")',
-            run() {
-                window.ace
-                    .edit(document.querySelector("#resource-editor div"))
-                    .getSession()
-                    .insert({ row: 8, column: 1 }, "<p>More text</p>\n");
-            },
         },
+        editAce(8, 1, "<p>More text</p>\n"),
         ...saveHtmlEditor(),
         {
             content: "Ensure page is updated",
@@ -153,13 +199,8 @@ function singleLanguage() {
         {
             content: "Change text",
             trigger: 'div.ace_line .ace_xml:contains("test_website.test_view")',
-            run() {
-                window.ace
-                    .edit(document.querySelector("#resource-editor div"))
-                    .getSession()
-                    .insert({ row: 2, column: 36 }, "Further ");
-            },
         },
+        editAce(2, 36, "Further "),
         ...saveHtmlEditor(),
         {
             content: "Ensure view is updated",
@@ -227,7 +268,7 @@ function switchLanguage(lang, timeout = 50000) {
         },
         {
             content: "Wait until target page is loaded",
-            trigger: `:iframe .o_header_language_selector:contains(${
+            trigger: `:iframe body[is-ready=true]:not(.editor_enable) .o_header_language_selector:contains(${
                 lang === "fr" ? "Français" : "English"
             })`,
             timeout,
@@ -321,13 +362,8 @@ function multiLanguage(mainLanguage, secondLanguage) {
         {
             content: "Change text",
             trigger: 'div.ace_line .ace_xml:contains("oe_structure")',
-            run() {
-                window.ace
-                    .edit(document.querySelector("#resource-editor div"))
-                    .getSession()
-                    .insert({ row: 6, column: 50 }, "more text ");
-            },
         },
+        editAce(6, 50, "more text "),
         {
             content: "Pollute old DOM to detect reload",
             trigger: ":iframe body",
@@ -343,7 +379,7 @@ function multiLanguage(mainLanguage, secondLanguage) {
         ...switchLanguage(mainLanguage),
         {
             content: "Ensure French page IS updated",
-            trigger: ":iframe h1:contains(more text)",
+            trigger: ":iframe body[is-ready=true]:not(.editor_enable) h1:contains(more text)",
         },
         ...clickOnEditAndWaitEditMode(),
         {
@@ -407,13 +443,8 @@ function multiLanguage(mainLanguage, secondLanguage) {
         {
             content: "Change text",
             trigger: 'div.ace_line .ace_xml:contains("test_website.test_view")',
-            run() {
-                window.ace
-                    .edit(document.querySelector("#resource-editor div"))
-                    .getSession()
-                    .insert({ row: 2, column: 36 }, "Further ");
-            },
         },
+        editAce(2, 36, "Further "),
         ...saveHtmlEditor(),
         {
             content: "Ensure view is updated",
@@ -449,34 +480,26 @@ function multiLanguage(mainLanguage, secondLanguage) {
     ];
 }
 
-registerWebsitePreviewTour(
-    "translation_multi_language_fr_user_fr_en_site",
-    {
-        undeterministicTour_doNotCopy: true, // Remove this key to make the tour failed. ( It removes delay between steps )
-    },
-    () => [ensureFrUser, ensureFrSite, ...multiLanguage("fr", "en")]
-);
+registerWebsitePreviewTour("translation_multi_language_fr_user_fr_en_site", {}, () => [
+    ensureFrUser,
+    ensureFrSite,
+    ...multiLanguage("fr", "en"),
+]);
 
-registerWebsitePreviewTour(
-    "translation_multi_language_fr_user_en_fr_site",
-    {
-        undeterministicTour_doNotCopy: true, // Remove this key to make the tour failed. ( It removes delay between steps )
-    },
-    () => [ensureFrUser, ensureEnSite, ...multiLanguage("en", "fr")]
-);
+registerWebsitePreviewTour("translation_multi_language_fr_user_en_fr_site", {}, () => [
+    ensureFrUser,
+    ensureEnSite,
+    ...multiLanguage("en", "fr"),
+]);
 
-registerWebsitePreviewTour(
-    "translation_multi_language_en_user_fr_en_site",
-    {
-        undeterministicTour_doNotCopy: true, // Remove this key to make the tour failed. ( It removes delay between steps )
-    },
-    () => [ensureEnUser, ensureFrSite, ...multiLanguage("fr", "en")]
-);
+registerWebsitePreviewTour("translation_multi_language_en_user_fr_en_site", {}, () => [
+    ensureEnUser,
+    ensureFrSite,
+    ...multiLanguage("fr", "en"),
+]);
 
-registerWebsitePreviewTour(
-    "translation_multi_language_en_user_en_fr_site",
-    {
-        undeterministicTour_doNotCopy: true, // Remove this key to make the tour failed. ( It removes delay between steps )
-    },
-    () => [ensureEnUser, ensureEnSite, ...multiLanguage("en", "fr")]
-);
+registerWebsitePreviewTour("translation_multi_language_en_user_en_fr_site", {}, () => [
+    ensureEnUser,
+    ensureEnSite,
+    ...multiLanguage("en", "fr"),
+]);
