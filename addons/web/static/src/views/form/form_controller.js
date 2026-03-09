@@ -531,7 +531,11 @@ export class FormController extends Component {
     }
 
     async beforeLeave({ forceLeave } = {}) {
-        if (this.model.root.dirty && !forceLeave) {
+        if (forceLeave) {
+            return true;
+        }
+        const isDirty = await this.model.root.isDirty();
+        if (isDirty) {
             return this.save({
                 reload: false,
                 onError: (error, options) => this.onSaveError(error, options, true),
@@ -735,7 +739,7 @@ export class FormController extends Component {
         if (this.env.inDialog) {
             await this.env.dialogData.close();
         } else if (this.model.root.isNew) {
-            this.env.config.historyBack();
+            this.env.config.historyBack({ forceLeave: true });
         }
     }
 
