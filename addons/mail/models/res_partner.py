@@ -243,6 +243,8 @@ class Partner(models.Model):
                 data["country"] = {"code": c.code, "id": c.id, "name": c.name} if c else False
             if "display_name" in fields:
                 data["displayName"] = partner.display_name
+            if "name" in fields and not data.get("name"):
+                data["name"] = partner.display_name
             if 'user' in fields:
                 main_user = main_user_by_partner and main_user_by_partner.get(partner)
                 if not main_user:
