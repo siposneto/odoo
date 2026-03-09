@@ -73,6 +73,19 @@ class SaleOrderTemplateLine(models.Model):
     collapse_composition = fields.Boolean()
     collapse_prices = fields.Boolean()
 
+    # Technical fields which stores values for product SO line without product_id
+    discount = fields.Float(
+        string="Discount (%)",
+        digits='Discount',
+    )
+    unit_price = fields.Float(
+        string="Unit Price",
+        digits='Product Price',
+    )
+    tax_ids = fields.Many2many(
+        string="Taxes",
+        comodel_name='account.tax',
+    )
     #=== COMPUTE METHODS ===#
 
     @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids')
@@ -128,7 +141,11 @@ class SaleOrderTemplateLine(models.Model):
         return [('sale_ok', '=', True), ('type', '!=', 'combo')]
 
     def _prepare_order_line_values(self):
-        """ Give the values to create the corresponding order line.
+        """Prepare values to create a sale order line from a template line.
+
+        Product lines keep the product reference so pricing is computed
+        normally. Product Lines without a product explicitly copy price, discount,
+        and taxes.
 
         :return: `sale.order.line` create values
         :rtype: dict
@@ -144,6 +161,15 @@ class SaleOrderTemplateLine(models.Model):
             'product_uom_id': self.product_uom_id.id,
             'sequence': self.sequence,
         }
+
         if self.name:
             vals['name'] = self.name
+
+        if not self.product_id:
+            vals.update({
+                'tax_ids': self.tax_ids.ids,
+                'discount': self.discount,
+                'price_unit': self.unit_price,
+            })
+
         return vals

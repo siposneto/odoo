@@ -54,6 +54,10 @@ class SaleOrderTemplate(models.Model):
         help="If set, SO with this template will invoice in this journal; "
              "otherwise the sales journal with the lowest sequence is used.")
 
+    # Section template related fields
+    # order from which this section template was created
+    source_order_id = fields.Many2one(string="Source order", comodel_name='sale.order')
+
     #=== COMPUTE METHODS ===#
 
     @api.depends('company_id')
