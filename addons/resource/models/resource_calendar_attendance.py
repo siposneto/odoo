@@ -1,24 +1,22 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+from collections import defaultdict
+from datetime import date, datetime, timedelta
 
-import math
+from dateutil.rrule import rrule, DAILY
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+from odoo.fields import Domain
+from odoo.tools import format_time
+from odoo.tools.date_utils import float_to_time
+from odoo.tools.intervals import Intervals
 
 
 class ResourceCalendarAttendance(models.Model):
     _name = 'resource.calendar.attendance'
     _description = "Work Detail"
-    _order = 'sequence, week_type, dayofweek, hour_from'
+    _order = 'sequence, date, dayofweek, hour_from'
 
-    dayofweek = fields.Selection([
-        ('0', 'Monday'),
-        ('1', 'Tuesday'),
-        ('2', 'Wednesday'),
-        ('3', 'Thursday'),
-        ('4', 'Friday'),
-        ('5', 'Saturday'),
-        ('6', 'Sunday')
-        ], 'Day of Week', required=True, index=True, default='0')
     hour_from = fields.Float(string='Work from', default=0, required=True, index=True,
         help="Start and End time of working.\n"
              "A specific value of 24:00 is interpreted as 23:59:59.999999.")
@@ -28,18 +26,93 @@ class ResourceCalendarAttendance(models.Model):
     # value but can be manually overridden.
     duration_hours = fields.Float(compute='_compute_duration_hours', string='Hours', store=True, readonly=False)
     calendar_id = fields.Many2one("resource.calendar", string="Resource's Calendar", required=True, index=True, ondelete='cascade')
+    schedule_type = fields.Selection(related='calendar_id.schedule_type', readonly=True)
     duration_based = fields.Boolean(compute='_compute_duration_based', store=True)
     day_period = fields.Selection([
         ('morning', 'Morning'),
         ('afternoon', 'Afternoon'),
         ('full_day', 'Full Day')], store=True, compute='_compute_day_period')
-    week_type = fields.Selection([
-        ('1', 'Second'),
-        ('0', 'First'),
-        ], 'Week Number', default=False)
-    two_weeks_calendar = fields.Boolean("Calendar in 2 weeks mode", related='calendar_id.two_weeks_calendar')
     sequence = fields.Integer(default=10,
         help="Gives the sequence of this line when displaying the resource calendar.")
+
+    # Fixed
+    dayofweek = fields.Selection([
+        ('0', 'Monday'),
+        ('1', 'Tuesday'),
+        ('2', 'Wednesday'),
+        ('3', 'Thursday'),
+        ('4', 'Friday'),
+        ('5', 'Saturday'),
+        ('6', 'Sunday')
+        ], 'Day of Week', required=True, index=True, precompute=True,
+        compute="_compute_dayofweek", store=True, readonly=False)
+
+    # Variable
+    date = fields.Date()
+    recurrency = fields.Boolean()
+    previous_recurrence = fields.Many2one('resource.calendar.attendance', readonly=True, ondelete="set null")
+    recurrency_type = fields.Selection([
+        ('days', 'Days'),
+        ('weeks', 'Weeks'),
+    ], default='weeks')
+    interval = fields.Integer(string="Interval", help="Number of days or weeks between each occurrence.")
+    end_type = fields.Selection([
+        ('forever', 'Forever'),
+        ('times', 'Number of Occurrences'),
+        ('date', 'Until')
+    ], default='forever', string="Recurrence End Condition")
+    count = fields.Integer(string="Number of Repetitions", default=1)
+    until = fields.Date(string="Recurrence End Date", compute="_compute_until", store=True, readonly=False)
+
+    @api.constrains('calendar_id', 'date', 'duration_hours', 'dayofweek')
+    def _check_attendance(self):
+        # Check for each day of week that there are no superimposed attendances.
+        target_calendars = self.mapped("calendar_id")
+        target_dates = list(set(self.mapped("date")))
+        target_dayofweeks = list(set(self.mapped("dayofweek")))
+
+        domain = [
+            ('calendar_id', 'in', target_calendars.ids),
+            '|',
+                ('date', 'in', target_dates),
+                '&',
+                    ('date', '=', False),
+                    ('dayofweek', 'in', target_dayofweeks)
+        ]
+
+        attendances_overlappable = self.search(domain)
+
+        att_by_date_overlappable = defaultdict(list)
+        att_by_weekday_overlappable = defaultdict(list)
+
+        for attendance in attendances_overlappable:
+            if attendance.date:
+                att_by_date_overlappable[attendance.calendar_id, attendance.date].append(attendance)
+            else:
+                att_by_weekday_overlappable[attendance.calendar_id, attendance.dayofweek].append(attendance)
+
+        for (att_calendar, att_date, att_dayofweek), attendances in self.grouped(lambda a: (a.calendar_id, a.date, a.dayofweek)).items():
+            intervals_attendances = []
+            duration_per_date = defaultdict(float)
+            for attendance in att_by_date_overlappable[att_calendar, att_date] or att_by_weekday_overlappable[att_calendar, att_dayofweek]:
+                if attendance.duration_hours <= 0 or attendance.duration_hours > 24:
+                    raise ValidationError(self.env._("Attendance duration must be between 0 and 24 hours"))
+                if attendance.date:
+                    date_to_combine = attendance.date
+                else:
+                    date_to_combine = date.min + timedelta(days=int(attendance.dayofweek))
+                if not attendance.duration_based:
+                    intervals_attendances.append((
+                        datetime.combine(date_to_combine, float_to_time(attendance.hour_from)) + timedelta(
+                            microseconds=1),
+                        datetime.combine(date_to_combine, float_to_time(attendance.hour_to)),
+                        attendance
+                    ))
+                duration_per_date[date_to_combine] += attendance.duration_hours
+                if duration_per_date[date_to_combine] > 24:
+                    raise ValidationError(self.env._("Attendance durations can't exceed 24 hours in the day."))
+            if len(Intervals(intervals_attendances)) != len(intervals_attendances):
+                raise ValidationError(self.env._("Attendances can't overlap."))
 
     @api.onchange('hour_from')
     def _onchange_hour_from(self):
@@ -87,42 +160,138 @@ class ResourceCalendarAttendance(models.Model):
             else:
                 attendance.day_period = 'morning'
 
+    @api.depends('date')
+    def _compute_dayofweek(self):
+        for attendance in self:
+            if attendance.date:
+                attendance.dayofweek = str(attendance.date.weekday())
+            elif not attendance.dayofweek:  # default value
+                attendance.dayofweek = '0'
+
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_hours(self):
         for attendance in self.filtered(lambda att: att.hour_from or att.hour_to):
             attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
 
-    @api.depends('week_type')
+    @api.depends('recurrency', 'end_type', 'recurrency_type', 'interval', 'count', 'date')
+    def _compute_until(self):
+        for attendance in self.filtered(lambda a: a.date):
+            if not attendance.recurrency:
+                attendance.until = attendance.date
+                continue
+            match attendance.end_type:
+                case 'date':
+                    break  # It should already be set by the user
+                case 'times' if attendance.recurrency_type and attendance.interval and attendance.count:
+                    attendance.until = attendance.date + timedelta(**{attendance.recurrency_type: attendance.interval * attendance.count})
+                case _:  # 'forever' or missing parameters
+                    attendance.until = date.max
+
     def _compute_display_name(self):
-        super()._compute_display_name()
-        section_names = {'0': self.env._('First week'), '1': self.env._('Second week')}
-        dayofweek_selection = dict(self._fields['dayofweek']._description_selection(self.env))
-        day_period_selection = dict(self._fields['day_period']._description_selection(self.env))
-        for record in self:
-            record.display_name = f"{dayofweek_selection[record.dayofweek]} ({day_period_selection[record.day_period]})"
-            if record.two_weeks_calendar:
-                record.display_name = section_names[record.weektype] + ' - ' + record.display_name
+        for attendance in self:
+            if attendance.duration_based:
+                attendance.display_name = self.env._("%(duration)s hours Attendance", duration=format_time(self.env, float_to_time(attendance.duration_hours), time_format="HH:mm"))
+            else:
+                attendance.display_name = self.env._("%(hour_from)s - %(hour_to)s Attendance",
+                                                     hour_from=format_time(self.env, float_to_time(attendance.hour_from), time_format="short"),
+                                                     hour_to=format_time(self.env, float_to_time(attendance.hour_to), time_format="short"))
 
-    @api.model
-    def get_week_type(self, date):
-        # week_type is defined by
-        #  * counting the number of days from January 1 of year 1
-        #    (extrapolated to dates prior to the first adoption of the Gregorian calendar)
-        #  * converted to week numbers and then the parity of this number is asserted.
-        # It ensures that an even week number always follows an odd week number. With classical week number,
-        # some years have 53 weeks. Therefore, two consecutive odd week number follow each other (53 --> 1).
-        return int(math.floor((date.toordinal() - 1) / 7) % 2)
-
-    def _copy_attendance_vals(self):
+    def _to_dict(self):
         self.ensure_one()
         return {
+            'date': self.date,
             'dayofweek': self.dayofweek,
+            'day_period': self.day_period,
             'duration_hours': self.duration_hours,
             'hour_from': self.hour_from,
             'hour_to': self.hour_to,
-            'week_type': self.week_type,
             'sequence': self.sequence,
         }
 
     def _is_work_period(self):
+        self.ensure_one()
         return True
+
+    def _filter_by_date(self, date_obj: date):
+        """
+        Get the attendances for a specific date. For variable schedule, it will return the attendances with the same date or with a recurrency rule matching the date. For fixed schedule, it will return the attendances with the same day of week as the date.
+
+        :param date_obj: the date to get the attendances for (date object)
+        """
+        def is_recurrent_attendance_today(a):
+            if not a.interval:
+                return False
+            return (a.recurrency and a.date <= date_obj <= a.until and (
+                        (a.recurrency_type == 'days' and not (date_obj - a.date).days % a.interval) or
+                        (a.recurrency_type == 'weeks' and not (date_obj - a.date).days % 7 and not ((date_obj - a.date).days // 7) % a.interval)
+                    )
+                )
+        return self.filtered(lambda a: (a.date == date_obj or is_recurrent_attendance_today(a)) if a.calendar_id.schedule_type == 'variable' else (a.dayofweek == str(date_obj.weekday())))
+
+    def _filter_between_dates(self, date_from, date_to):
+        def _is_between_dates(att):
+            att.ensure_one()
+            if att.date:
+                if att.recurrency:
+                    return att.date <= date_to and att.until >= date_from
+                return date_from <= att.date <= date_to
+            return att.calendar_id.schedule_type != 'variable'
+
+        return self.filtered(_is_between_dates)
+
+    @api.model
+    def get_attendances(self,date_from, date_to, fields_to_fetch, domain=None):
+        date_from = fields.Date.from_string(date_from)
+        date_to = fields.Date.from_string(date_to)
+        attendances_per_date = self._get_attendances_by_date(date_from, date_to, domain=domain)
+        formatted_attendances = defaultdict(self.browse)
+        for date, attendances in attendances_per_date.items():
+            new_formatted_attendances = attendances._read_format(fnames=fields_to_fetch)
+            for attendance in new_formatted_attendances:
+                if formatted_attendances[attendance['id']]:
+                    formatted_attendances[attendance['id']]['other_dates'].append(date)
+                else:
+                    attendance['date'] = date
+                    attendance['other_dates'] = []
+                    formatted_attendances[attendance['id']] = attendance
+        return list(formatted_attendances.values())
+
+    @api.model
+    def _get_attendances_by_date(self, date_from, date_to, domain=None):
+        """
+        Get the attendances between date_from and date_to, grouped by day, as a recordset of resource.calendar.attendance.
+            - For variable schedule, only attendances with a date are considered. If an attendance has a recurrency rule, it will be repeated on the corresponding days.
+            - For fixed schedule, only attendances without a date are considered. They will be grouped by their dayofweek and returned on the corresponding days.
+
+        :param date_from: start date of the period (included)
+        :param date_to: end date of the period (included)
+        :param domain: optional domain to filter attendances
+        """
+        attendances = self.search(
+            Domain.AND([
+                Domain.OR([
+                    Domain.AND([
+                        Domain('date', '<=', date_to),
+                        Domain('date', '>=', date_from),
+                        Domain('recurrency', '=', 'False')
+                    ]),
+                    Domain.AND([
+                        Domain('date', '<=', date_to),
+                        Domain('until', '>=', date_from)
+                    ])
+                ]),
+                domain or Domain.TRUE
+            ])
+        )
+        result = defaultdict(lambda: self.env['resource.calendar.attendance'])
+        if domain:
+            attendances = attendances.filtered_domain(domain)
+
+        recurrent_attendances = attendances.filtered("recurrency")
+        ad_hoc_attendances = (attendances - recurrent_attendances).grouped("date" if self.schedule_type == 'variable' else 'dayofweek')
+        for day in rrule(DAILY, date_from, until=date_to):
+            key = day.date() if self.schedule_type == 'variable' else str(day.weekday())
+            result[day.date()] = ad_hoc_attendances.get(key, self.env['resource.calendar.attendance'])
+            result[day.date()] += recurrent_attendances._filter_by_date(day.date())
+        return result
+
