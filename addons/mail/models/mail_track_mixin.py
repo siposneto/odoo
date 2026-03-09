@@ -259,6 +259,7 @@ class MailTrackMixin(models.AbstractModel):
         on a parent model (e.g. move, esg factor). """
         self.ensure_one()
         if initial_values:
+            self.env.cr.precommit.add(records._track_finalize)
             current_initial_values = self.env.cr.precommit.data.setdefault(f'mail.tracking.{records._name}', {})
             for record in records:
                 record_values = current_initial_values.setdefault(record.id, {})
@@ -278,7 +279,6 @@ class MailTrackMixin(models.AbstractModel):
                 record_end_values = end_values.get(record.id)
                 for fname, fvalue in record_end_values.items():
                     record_values.setdefault(fname, record._track_convert_value(fname, fvalue))
-
 
         target_data = self.env.cr.precommit.data.setdefault(f'mail.tracking.target.{records._name}', {})
         target_fnames_data = self.env.cr.precommit.data.setdefault(f'mail.tracking.target.fnames.{records._name}', {})
