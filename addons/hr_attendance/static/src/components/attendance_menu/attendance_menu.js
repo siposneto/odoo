@@ -10,9 +10,10 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { isIosApp } from "@web/core/browser/feature_detection";
 import { _t } from "@web/core/l10n/translation";
+import { AttendanceVideoStream } from "@hr_attendance/components/attendance_video_stream/attendance_video_stream";
 
 export class ActivityMenu extends Component {
-    static components = { Dropdown, DropdownItem };
+    static components = { Dropdown, DropdownItem, AttendanceVideoStream };
     static props = [];
     static template = "hr_attendance.attendance_menu";
 
@@ -25,11 +26,11 @@ export class ActivityMenu extends Component {
         this.state = useState({
             checkedIn: false,
             isDisplayed: false,
+            captureCheckInImage: false,
         });
-
+        this.cameraApi = null;
         this.date_formatter = registry.category("formatters").get("float_time");
         this.dropdown = useDropdownState();
-
         onWillStart(() => {
             this.lazySession.getValue("attendance_user_data", (employee) => {
                 if (employee) {
@@ -54,6 +55,7 @@ export class ActivityMenu extends Component {
         this.employeeName = this.employee.name;
         this.state.isDisplayed = this.employee.display_systray;
         this.state.checkedIn = this.employee.attendance_state === "checked_in";
+        this.state.captureCheckInImage = this.employee.capture_check_in_image && !this.state.checkedIn;
 
         this.hoursToday = this.date_formatter(this.employee.hours_today);
 
@@ -86,11 +88,12 @@ export class ActivityMenu extends Component {
         return { h, m };
     }
 
-    async checking(latitude = false, longitude = false) {
+    async checking({ latitude = false, longitude = false, checkInImage = null } = {}) {
         try {
             this.employee = await rpc("/hr_attendance/systray_check_in_out", {
                 latitude,
                 longitude,
+                check_in_image: checkInImage,
             });
             this._searchReadEmployeeFill();
         } catch (error) {
@@ -108,16 +111,21 @@ export class ActivityMenu extends Component {
         }
     }
 
-    confirmChecking() {
+    confirmChecking(checkInImage = null) {
         this.dialogService.add(ConfirmationDialog, {
             body: _t("Unable to get a valid location. Do you want to proceed with your check-in/out anyway?"),
             confirmLabel: _t("Proceed Anyway"),
-            confirm: async () => await this.checking(),
+            confirm: async () => await this.checking({ checkInImage }),
             cancel: () => this._attendanceInProgress = false,
         });
     }
 
     async signInOut() {
+        let checkInImage;
+        if (this.state.captureCheckInImage) {
+            checkInImage = this.cameraApi?.capture();
+            this.cameraApi?.stop();
+        }
         this.dropdown.close();
         if (this._attendanceInProgress) {
             return;
@@ -129,10 +137,10 @@ export class ActivityMenu extends Component {
             // iOS app lacks permissions to call `getCurrentPosition`
             navigator.geolocation.getCurrentPosition(
                 async ({ coords: { latitude, longitude } }) => {
-                    await this.checking(latitude, longitude);
+                    await this.checking({ latitude, longitude, checkInImage });
                 },
                 () => {
-                    this.confirmChecking();
+                    this.confirmChecking(checkInImage);
                 },
                 {
                     enableHighAccuracy: true,
@@ -142,7 +150,7 @@ export class ActivityMenu extends Component {
         } else if (trackingEnabled) {
             this.confirmChecking();
         } else {
-            await this.checking();
+            await this.checking({ checkInImage });
         }
     }
 }
