@@ -589,7 +589,7 @@
             >
                 <!-- data-action="add_to_cart" is the default, but it's needed to distinguish this
                 button from the "buy now" button in xpaths. -->
-                <button
+                <a
                     name="add_to_cart"
                     t-attf-class="btn btn-primary flex-grow-1"
                     data-action="add_to_cart"
@@ -602,7 +602,7 @@
                 >
                     <i class="fa fa-shopping-cart me-2"/>
                     Add to cart
-                </button>
+                </a>
             </div>
             <div
                 id="product_option_block"
@@ -917,7 +917,7 @@
         name="Buy Now Button"
     >
         <xpath expr="//div[@id='add_to_cart_wrap']" position="inside">
-            <button
+            <a
                 name="add_to_cart"
                 t-attf-class="btn btn-outline-primary w-100 {{'' if is_view_active('website_sale.cta_wrapper_boxed') or is_view_active('website_sale.cta_wrapper_large') or not is_50_pc else 'w-sm-auto'}} {{'flex-grow-1' if not is_50_pc else ''}}"
                 data-action="buy_now"
@@ -928,7 +928,7 @@
             >
                 <i class="fa fa-bolt me-2"/>
                 Buy now
-            </button>
+            </a>
         </xpath>
     </template>
 
