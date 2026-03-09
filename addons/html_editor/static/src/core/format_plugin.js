@@ -307,11 +307,13 @@ export class FormatPlugin extends Plugin {
             }
         }
 
+        const blacklistSelectors = this.getResource("format_node_blacklist_selectors").join(", ");
         const selectedTextNodes = /** @type { Text[] } **/ (
             this.dependencies.selection
                 .getTargetedNodes()
                 .filter(
                     (n) =>
+                        (!blacklistSelectors || !closestElement(n, blacklistSelectors)) &&
                         this.dependencies.selection.areNodeContentsFullySelected(n) &&
                         ((isTextNode(n) && (isVisibleTextNode(n) || isZWS(n))) ||
                             (n.nodeName === "BR" &&
