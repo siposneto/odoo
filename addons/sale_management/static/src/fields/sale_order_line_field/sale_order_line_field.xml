@@ -13,9 +13,7 @@
             </DropdownItem>
         </t>
         <t t-name="add_note_button" position="after">
-            <DropdownItem
-                onSelected="() => this.saveSectionTemplate(record)"
-            >
+            <DropdownItem onSelected="() => this.env.onSaveSectionTemplate(record)">
                 <i class="me-1 fa fa-fw fa-save"/>
                 <span>Save as Template</span>
             </DropdownItem>
@@ -24,11 +22,21 @@
 
     <t t-name="sale_management.ListRenderer.Rows" t-inherit="web.ListRenderer.Rows">
         <button name="create_control_button" position="attributes">
-            <attribute name="t-if" separator=" " add="and (control.name != 'add_section_control' or !state.sectionTemplates.length)"/>
+            <attribute
+                name="t-if"
+                separator=" and "
+                add="(control.name != 'add_section_control' or !env.state.sectionTemplates.length)"
+            />
         </button>
         <button name="create_control_button" position="after">
             <Dropdown
-                t-if="control.type === 'create' and !evalColumnInvisible(control.invisible) and control.name == 'add_section_control' and state.sectionTemplates.length"
+                t-if="(
+                    control.type === 'create'
+                    and !evalColumnInvisible(control.invisible)
+                    and control.name == 'add_section_control'
+                    and env.state.sectionTemplates.length
+                )"
+                menuClass="'o_section_templates_dropdown'"
                 position="'bottom-end'"
             >
                 <button
@@ -43,18 +51,22 @@
                         class="'text-action'"
                         onSelected="() => this.add({ context: control.context })"
                     >
-                        <div class="d-flex align-items-center gap-2 w-100">
+                        <div class="d-flex align-items-center gap-2">
                             <span class="flex-grow-1 text-truncate">
                                 New Section
                             </span>
                         </div>
                     </DropdownItem>
 
-                    <t t-foreach="state.sectionTemplates" t-as="sectionTemplate" t-key="sectionTemplate.id">
+                    <t
+                        t-foreach="env.state.sectionTemplates"
+                        t-as="sectionTemplate"
+                        t-key="sectionTemplate.id"
+                    >
                         <DropdownItem
                             onSelected="() => this.env.onAddSectionTemplate(sectionTemplate.id)"
                         >
-                            <div class="d-flex align-items-center gap-2 w-100">
+                            <div class="d-flex align-items-center gap-2">
                                 <span class="flex-grow-1 text-truncate">
                                     <t t-out="sectionTemplate.name"/>
                                 </span>
@@ -68,7 +80,7 @@
                                     role="button"
                                     class="text-muted p-0"
                                     title="Delete"
-                                    t-on-click.stop.prevent="() => this.deleteSectionTemplate(sectionTemplate.id)"
+                                    t-on-click.stop.prevent="() => this.env.onDeleteSectionTemplate(sectionTemplate.id)"
                                 >
                                     <i class="fa fa-trash"/>
                                 </a>

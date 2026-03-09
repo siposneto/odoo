@@ -78,7 +78,7 @@ class SaleOrderTemplateLine(models.Model):
         string="Discount (%)",
         digits='Discount',
     )
-    price_unit = fields.Float(
+    unit_price = fields.Float(
         string="Unit Price",
         digits='Product Price',
     )
@@ -156,6 +156,7 @@ class SaleOrderTemplateLine(models.Model):
             'collapse_prices': self.collapse_prices,
             'display_type': self.display_type,
             'is_optional': self.is_optional,
+            'product_id': self.product_id.id,
             'product_uom_qty': self.product_uom_qty,
             'product_uom_id': self.product_uom_id.id,
             'sequence': self.sequence,
@@ -164,13 +165,11 @@ class SaleOrderTemplateLine(models.Model):
         if self.name:
             vals['name'] = self.name
 
-        if not self.product_id and not self.display_type:
+        if not self.product_id:
             vals.update({
                 'tax_ids': self.tax_ids.ids,
                 'discount': self.discount,
-                'price_unit': self.price_unit,
+                'price_unit': self.unit_price,
             })
-        else:
-            vals['product_id'] = self.product_id.id
 
         return vals

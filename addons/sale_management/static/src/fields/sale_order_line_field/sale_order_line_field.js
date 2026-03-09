@@ -17,7 +17,34 @@ patch(SaleOrderLineOne2Many.prototype, {
     setup() {
         super.setup();
         this.orm = useService('orm');
-        useSubEnv({ onAddSectionTemplate: this.applySectionTemplate.bind(this) });
+        this.state = useState({ sectionTemplates: [] });
+
+        useSubEnv({
+            onSaveSectionTemplate: this.saveSectionTemplate.bind(this),
+            onAddSectionTemplate: this.applySectionTemplate.bind(this),
+            onDeleteSectionTemplate: this.deleteSectionTemplate.bind(this),
+            state: this.state,
+        });
+
+        onWillStart(async () => {
+            await this.fetchSectionTemplates();
+        });
+    },
+
+    async fetchSectionTemplates() {
+        const data = await this.orm.webSearchRead(
+            'sale.order.template',
+            [
+                ['source_order_id', '!=', false],
+                ['create_uid', '=', user.userId],
+                ['company_id', '=', this.props.record.data.company_id.id],
+            ],
+            {
+                specification: { id: {}, name: {}, source_order_id: { fields: { name: {} } } },
+                context: { active_test: false },
+            },
+        );
+        this.state.sectionTemplates = data.records;
     },
 
     /**
@@ -59,6 +86,48 @@ patch(SaleOrderLineOne2Many.prototype, {
 
         await this.list.applyCommands(createCommands, { sort: true });
     },
+
+    async deleteSectionTemplate(templateId) {
+        await this.orm.unlink('sale.order.template', [templateId]).then(async () => {
+            await this.fetchSectionTemplates();
+        });
+    },
+
+    /**
+     * Saves a section template from section record.
+     *
+     * If the sale order is new or currently being edited,
+     * it is first saved to the database to obtain a stable resId.
+     *
+     * @param {Object} record - section record to create template from.
+     */
+    async saveSectionTemplate(record) {
+        let sectionRecord = record;
+
+        // If order is being created or has unsaved changes(dirty) we must save order first
+        if (this.props.record.isNew || this.props.record.dirty) {
+            // A virtual_id is assigned before saving so we can reliably retrieve
+            // the record after the model reloads because at that point, the list is
+            // entirely re-fetched and old record references are no longer valid.
+            const virtualId = record.data.virtual_id || uuid();
+
+            if (!record.data.virtual_id) {
+                await record.update({ virtual_id: virtualId });
+            }
+
+            const saved = await this.props.record.save();
+            if (!saved) {
+                return;
+            }
+            // load list with new records
+            await this.list.model.load();
+
+            sectionRecord = this.list.records.find((r) => r.data.virtual_id === virtualId);
+        }
+
+        await this.orm.call('sale.order.line', 'save_section_template', [sectionRecord.resId]);
+        await this.fetchSectionTemplates();
+    },
 });
 
 patch(SaleOrderLineListRenderer, {
@@ -69,35 +138,6 @@ patch(SaleOrderLineListRenderer.prototype, {
     setup() {
         super.setup();
         this.copyFields.push('is_optional');
-        this.state = useState({
-            ...this.state,
-            sectionTemplates: [],
-        });
-
-        onWillStart(async () => {
-            await this.fetchSectionTemplates();
-        });
-    },
-
-    async fetchSectionTemplates() {
-        const data = await this.orm.webSearchRead(
-            'sale.order.template',
-            [
-                ['is_section_template', '=', true],
-                ['user_id', '=', user.userId]
-            ],
-            {
-                specification: { id: {}, name: {}, source_order_id: { fields: { name: {} } } },
-                context: { active_test: false },
-            },
-        );
-        this.state.sectionTemplates = data.records;
-    },
-
-    async deleteSectionTemplate(templateId) {
-        await this.orm.unlink('sale.order.template', [templateId]).then(async () => {
-            await this.fetchSectionTemplates();
-        });
     },
 
     /**
@@ -248,42 +288,6 @@ patch(SaleOrderLineListRenderer.prototype, {
 
         await this.props.list.applyCommands(commands, { sort: true });
         await Promise.all(proms);
-    },
-
-    /**
-     * Saves a section template from section record.
-     *
-     * If the sale order is new or currently being edited,
-     * it is first saved to the database to obtain a stable resId.
-     *
-     * @param {Object} record - section record to create template from.
-     */
-    async saveSectionTemplate(record) {
-        let sectionRecord = record;
-
-        // If order is being created or has unsaved changes(dirty) we must save order first
-        if (this.props.list.model.root.isNew || this.props.list.model.root.dirty) {
-            // A virtual_id is assigned before saving so we can reliably retrieve
-            // the record after the model reloads because at that point, the list is
-            // entirely re-fetched and old record references are no longer valid.
-            const virtualId = record.data.virtual_id || uuid();
-
-            if (!record.data.virtual_id) {
-                await sectionRecord.update({ virtual_id: virtualId });
-            }
-
-            const saved = await this.props.list.model.root.save();
-            if (!saved) {
-                return;
-            }
-            // load list with new records
-            await this.props.list.model.load();
-
-            sectionRecord = this.props.list.records.find((r) => r.data.virtual_id === virtualId);
-        }
-
-        await this.orm.call('sale.order.line', 'save_section_template', [sectionRecord.resId]);
-        await this.fetchSectionTemplates();
     },
 
     /**

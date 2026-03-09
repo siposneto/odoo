@@ -49,7 +49,7 @@ class SaleOrderLine(models.Model):
 
     def _prepare_template_line_values(self):
         vals = super()._prepare_template_line_values()
-        if not self.product_id and not self.display_type:
+        if not self.product_id:
             vals['purchase_price'] = self.purchase_price
 
         return vals

@@ -14,7 +14,6 @@ class SaleOrderTemplate(models.Model):
         default=True,
         help="If unchecked, it will allow you to hide the quotation template without removing it.")
     company_id = fields.Many2one(comodel_name='res.company', default=lambda self: self.env.company)
-    user_id = fields.Many2one(comodel_name='res.users', default=lambda self: self.env.user)
 
     name = fields.Char(string="Quotation Template", required=True)
     note = fields.Html(string="Terms and conditions", translate=True)
@@ -56,8 +55,7 @@ class SaleOrderTemplate(models.Model):
              "otherwise the sales journal with the lowest sequence is used.")
 
     # Section template related fields
-    is_section_template = fields.Boolean(string="Is Section Template")
-    # order from which this template was created
+    # order from which this section template was created
     source_order_id = fields.Many2one(string="Source order", comodel_name='sale.order')
 
     #=== COMPUTE METHODS ===#
