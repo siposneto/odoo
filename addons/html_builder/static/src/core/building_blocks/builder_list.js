@@ -200,18 +200,35 @@ export class BuilderList extends Component {
         const id = targetInputEl.dataset.id;
         const propertyName = targetInputEl.name;
         const isCheckbox = targetInputEl.type === "checkbox";
+        const isText = targetInputEl.type === "text";
         const value = isCheckbox ? targetInputEl.checked : targetInputEl.value;
 
-        const items = this.formatRawValue(this.state.value);
-        if (value === true && this.props.itemShape[propertyName] === "exclusive_boolean") {
-            for (const item of items) {
-                item[propertyName] = false;
+        let items = this.formatRawValue(this.state.value);
+
+        const applyValueChange = () => {
+            if (value === true && this.props.itemShape[propertyName] === "exclusive_boolean") {
+                for (const item of items) {
+                    item[propertyName] = false;
+                }
             }
+            const item = items.find((item) => item._id === id);
+            item[propertyName] = value;
+            if (!isCheckbox) {
+                item.id = isSmallInteger(value) ? parseInt(value) : value;
+            }
+        };
+
+        // Empty text inputs are not allowed, so we remove them.
+        // When `forbidLastItemRemoval` is true, if removing the item would
+        // leave the list empty, instead of removing we revert the change.
+        const inputIsEmptyText = isText && value === "";
+        const canDeleteItem = items.length > 1 || !this.props.forbidLastItemRemoval;
+        const shouldDropChange = inputIsEmptyText && !canDeleteItem;
+        if (!shouldDropChange) {
+            applyValueChange();
         }
-        const item = items.find((item) => item._id === id);
-        item[propertyName] = value;
-        if (!isCheckbox) {
-            item.id = isSmallInteger(value) ? parseInt(value) : value;
+        if (inputIsEmptyText && canDeleteItem) {
+            items = items.filter((item) => item._id !== id);
         }
 
         if (commitToHistory) {
