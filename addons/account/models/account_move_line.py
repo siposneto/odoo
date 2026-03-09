@@ -935,8 +935,7 @@ class AccountMoveLine(models.Model):
 
     @api.depends_context('recon_limit')
     def _compute_residual_at_date(self):
-        need_residual_lines = self.filtered(lambda x: x.account_id.reconcile or x.account_id.account_type in ('asset_cash', 'liability_credit_card'))
-        query = self._search([('id', 'in', need_residual_lines.ids)])
+        query = self._search([('id', 'in', self.ids)])
         residuals_at_date = {
             line_id: (residual_at_date, residual_currency_at_date)
             for line_id, residual_at_date, residual_currency_at_date in self.env.execute_query(query.select(
@@ -954,14 +953,13 @@ class AccountMoveLine(models.Model):
                  'matched_debit_ids', 'matched_credit_ids')
     def _compute_amount_residual(self):
         """ Computes the residual amount of a move line from a reconcilable account in the company currency and the line's currency.
-            This amount will be 0 for fully reconciled lines or lines from a non-reconcilable account, the original line amount
+            This amount will be 0 for fully reconciled lines, the original line amount
             for unreconciled lines, and something in-between for partially reconciled lines.
         """
-        need_residual_lines = self.filtered(lambda x: x.account_id.reconcile or x.account_id.account_type in ('asset_cash', 'liability_credit_card'))
         # Run the residual amount computation on all lines stored in the db. By
         # using _origin, new records (with a NewId) are excluded and the
         # computation works automagically for virtual onchange records as well.
-        stored_lines = need_residual_lines._origin
+        stored_lines = self._origin
 
         if stored_lines:
             self.env['account.partial.reconcile'].flush_model()
@@ -996,13 +994,7 @@ class AccountMoveLine(models.Model):
         else:
             amounts_map = {}
 
-        # Lines that can't be reconciled with anything since the account doesn't allow that.
-        for line in self - need_residual_lines:
-            line.amount_residual = 0.0
-            line.amount_residual_currency = 0.0
-            line.reconciled = False
-
-        for line in need_residual_lines:
+        for line in self:
             # Since this part could be call on 'new' records, 'company_currency_id'/'currency_id' could be not set.
             comp_curr = line.company_currency_id or self.env.company.currency_id
             foreign_curr = line.currency_id or comp_curr
@@ -1593,7 +1585,7 @@ class AccountMoveLine(models.Model):
     def _inverse_reconciled_lines_ids(self):
         self._reconcile_plan([
             line + line.reconciled_lines_ids
-            for line in self
+            for line in self.filtered('reconciled_lines_ids')
         ])
 
     # -------------------------------------------------------------------------
@@ -2784,12 +2776,6 @@ class AccountMoveLine(models.Model):
             raise UserError(_(
                 "Entries don't belong to the same company: %s",
                 ", ".join(self.company_id.mapped('display_name')),
-            ))
-        if not accounts.reconcile and accounts.account_type not in ('asset_cash', 'liability_credit_card'):
-            raise UserError(_(
-                "Account %s does not allow reconciliation. First change the configuration of this account "
-                "to allow it.",
-                accounts.display_name,
             ))
 
     @api.model
